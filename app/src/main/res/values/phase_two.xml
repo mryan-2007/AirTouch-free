@@ -3,10 +3,10 @@
     <string-array name="pages">
         <item>Home</item><item>Hand Calibration</item><item>Eye Calibration</item>
         <item>Control Modes</item><item>Gesture Mapping</item><item>Performance</item>
-        <item>Diagnostics</item><item>Permissions</item>
+        <item>Diagnostics</item><item>Permissions</item><item>Eye Control Settings</item>
     </string-array>
     <string-array name="input_names">
-        <item>Hand Only</item><item>Hand + Wink</item><item>Combined</item><item>Eye Preview</item>
+        <item>Hand Only</item><item>Hand + Wink</item><item>Combined</item><item>Eye Preview</item><item>Eye Control</item>
     </string-array>
     <string-array name="sliders">
         <item>Horizontal sensitivity ×</item><item>Vertical sensitivity ×</item>
@@ -73,7 +73,7 @@
     <string name="face_reading">Right · open %1$.2f · wink %2$.2f\nLeft · open %3$.2f · wink %4$.2f\nYaw %5$.0f° · pitch %6$.0f° · roll %7$.0f° · %8$s\nIris X %9$+.2f · Y %10$+.2f · %11$.1f FPS · %12$.1f ms</string>
     <string name="suitable">clear</string>
     <string name="unsuitable">uncertain</string>
-    <string name="mode_help">Hand Only uses pinch. Hand + Wink replaces pinch with a calibrated right wink. Combined accepts either. Eye Preview disables hand inference and all actions. Selecting a mode disarms the cursor. Re-enable it on Home.</string>
+    <string name="mode_help">Hand Only uses pinch. Hand + Wink replaces pinch with a calibrated right wink. Combined accepts either. Eye Preview disables hand inference and all actions. Eye Control uses gaze alone. Calibrate your gaze first. Eye Calibration enables wink clicks. Selecting a mode disarms the cursor. Re-enable it on Home.</string>
     <string name="needs_eyes">Complete Eye Calibration before enabling wink control.</string>
     <string name="mapping_help">Right wink selects once after reopening. Other actions are optional. Double wink delays a single tap until the second wink window expires. A held closure never also taps. Use the cursor switch to resume manually.</string>
     <string name="right_double">Two right winks · double tap</string>
@@ -90,6 +90,6 @@
     <string name="mode_timing">Per-mode statistics reset when switching inputs. Face runs on CPU. Draw time ends at the first visible pointer draw. Eye Preview shows iris displacement for inspection only.</string>
     <string name="performance_help">Hand Only skips face tracking. Combined modes share one camera and schedule face checks according to workload. Start with Balanced. Compare modes after warm-up using Diagnostics.</string>
     <string name="input_mode_label">Active input · %1$s</string>
-    <string name="practice_only">Eye Preview is display only. Choose a hand mode to enable controls.</string>
+    <string name="practice_only">Eye Preview is display only. Choose Eye Control for gaze or a hand mode for volume.</string>
     <string name="iris_view">Iris movement</string>
 </resources>

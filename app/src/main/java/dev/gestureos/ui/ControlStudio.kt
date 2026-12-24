@@ -21,13 +21,16 @@ import dev.gestureos.service.SessionStats
 @androidx.annotation.OptIn(TransformExperimental::class)
 class ControlStudio(private val activity: ComponentActivity, private val b: ActivityMainBinding,
                     private val cursor: CursorUiController) {
-    private enum class Page { HOME, HAND, EYES, MODE, MAPPING, PERFORMANCE, DIAGNOSTICS, PERMISSIONS }
+    private enum class Page { HOME, HAND, EYES, MODE, MAPPING, PERFORMANCE, DIAGNOSTICS, PERMISSIONS, GAZE }
     private val titles = activity.resources.getStringArray(R.array.pages)
     private val names = activity.resources.getStringArray(R.array.input_names)
     private val instructions = activity.resources.getStringArray(R.array.eye_steps)
     private val panel = SettingsPanel(activity,b.studio)
     private val hand = HandPanel(panel,b,cursor::applyConfig,::home,cursor::showTuning)
+    private val gaze = GazePanel(panel,b,{ open(Page.GAZE) },::home)
     private var page = Page.HOME
+    val needsProjection get() = overlay && (page == Page.EYES || page == Page.DIAGNOSTICS)
+    fun cancelExercise() { gaze.cancel() }
     private var eyeFit: EyeCalibration? = null
     private var eyeStatus: TextView? = null
     private var eyeData: TextView? = null
@@ -39,7 +42,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
     private var reliable = false
     private var ready = VisionSession.profile(activity)
     private val back = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = home()
+        override fun handleOnBackPressed() { if (gaze.cancel()) open(Page.GAZE) else home() }
     }
 
     init {
@@ -55,7 +58,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
     private fun message(id: Int) = Toast.makeText(activity,id,Toast.LENGTH_LONG).show()
     private fun summary() {
         val mode = VisionSession.plan.mode
-        b.cursorArea.eyePreview = mode == InputMode.EYE_PREVIEW
+        b.cursorArea.eyePreview = mode == InputMode.EYE_PREVIEW && page != Page.GAZE
         val profile = if (CursorSettings.saved(activity,"active") == null) R.string.default_profile else R.string.hand_profile
         val handLabel = if (!mode.usesHand) "—" else if (handSeen) "✓" else "…"
         val faceLabel = if (!mode.usesFace) "—" else if (reliable) "✓" else "…"
@@ -64,7 +67,9 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
             activity.getString(if (ready != null) R.string.calibrated else R.string.uncalibrated))
     }
     private fun open(next: Page) {
+        if (page == Page.GAZE) gaze.close()
         if (page == Page.HAND) hand.close()
+        b.overlay.clear()
         if (eyeFit != null) VisionSession.select(activity,InputMode.HAND)
         eyeFit = null
         eyeStatus = null
@@ -86,6 +91,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
                 hand.open()
             }
             Page.EYES -> eyes()
+            Page.GAZE -> gaze.show()
             Page.MODE -> modes()
             Page.MAPPING -> mapping()
             Page.PERFORMANCE -> {
@@ -116,12 +122,15 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
         panel.label(R.string.mode_help)
         InputMode.entries.forEach { mode ->
             panel.button(names[mode.ordinal]) {
-                if (VisionSession.select(activity,mode)) {
+                if (mode == InputMode.EYE_CONTROL && dev.gestureos.gaze.GazeStore(activity).model() == null) {
+                    open(Page.GAZE)
+                } else if (VisionSession.select(activity,mode)) {
                     interrupt()
                     if (mode == InputMode.EYE_PREVIEW) open(Page.DIAGNOSTICS) else home()
                 } else message(R.string.needs_eyes)
             }
         }
+        panel.button(titles[Page.GAZE.ordinal]) { open(Page.GAZE) }
         panel.button(titles[Page.EYES.ordinal]) { open(Page.EYES) }
     }
 
@@ -214,6 +223,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
         handSeen = frame.landmarks.size == 21
         val sample = frame.face
         if (sample != null) {
+            if (page == Page.GAZE) gaze.frame(sample,now)
             faceAt = sample.at
             val f = sample.face
             reliable = sample.count == 1 && f?.safe == true && now-faceAt in 0..200
@@ -221,7 +231,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
                 if (reliable && f != null && maxOf(f.right.blink,f.left.blink) < 0.45f)
                     CursorPoint((f.right.horizontal+f.left.horizontal)/2,(f.right.vertical+f.left.vertical)/2) else null
             if (now-faceAt in 0..200) eyeFit?.add(sample) else eyeFit?.interrupt()
-            if (projection != null && overlay) {
+            if (projection != null && needsProjection) {
                 b.overlay.eyes(f) { x,y -> projection.transform.map(CursorPoint(x*frame.width,y*frame.height)) }
             }
             eyeFit?.let {
@@ -238,7 +248,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
         }
         if (!frame.plan.mode.usesFace || now-faceAt > 250) {
             reliable = false
-            if (overlay) b.overlay.eyes(null) { x,y -> CursorPoint(x,y) }
+            if (needsProjection) b.overlay.eyes(null) { x,y -> CursorPoint(x,y) }
         }
         if (now-last >= 250) {
             summary()
