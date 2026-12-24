@@ -9,6 +9,8 @@ import dev.gestureos.cursor.Source
 import dev.gestureos.cursor.Tracking
 import java.util.Locale
 import dev.gestureos.face.InputMode
+import dev.gestureos.gaze.GazeOutput
+import dev.gestureos.gaze.GazeStatus
 
 /** Main-thread counters only. No coordinates, pixels or predictions are retained. */
 @androidx.annotation.OptIn(TransformExperimental::class)
@@ -27,6 +29,7 @@ object SessionStats {
     private val faceTimes = Samples()
     private val comparisons = mutableMapOf<InputMode,String>()
     private var mode = InputMode.HAND
+    private var gazeStatus = GazeStatus.LOST
     private var faceFps = 0f
     private var faceTime = -1f
     private val latency = LongArray(240)
@@ -116,6 +119,20 @@ object SessionStats {
         if (costNs > 0) dispatch = costNs / 1_000_000f
     }
 
+    fun gaze(value: GazeOutput, costNs: Long) {
+        val now = SystemClock.uptimeMillis()
+        val lost = value.status == GazeStatus.LOST || value.status == GazeStatus.RECENTER
+        if (lost && lostAt < 0 && gazeStatus != GazeStatus.LOST && gazeStatus != GazeStatus.RECENTER) {
+            lostAt = now
+            losses++
+        } else if (!lost && lostAt >= 0) {
+            recovery = now-lostAt
+            lostAt = -1
+        }
+        gazeStatus = value.status
+        dispatch = costNs / 1_000_000f
+    }
+
     fun draw(at: Long?) {
         val now = SystemClock.uptimeMillis()
         draws.addLast(now)
@@ -150,7 +167,8 @@ object SessionStats {
             if (count == 0) -1L else latency[(count - 1) % latency.size], percentile(50), percentile(95), n,
             total - base, losses, losses * 60000f / (now - started).coerceAtLeast(1), recovery, (now - started) / 1000)
         if (numeric) return values
-        val active = "$mode · $delegate${if (trial) " (trial)" else ""} · $source · $state · $reason\n$values"
+        val detail = if (mode == InputMode.EYE_CONTROL) gazeStatus.name else "$source · $state · $reason"
+        val active = "$mode · $delegate${if (trial) " (trial)" else ""} · $detail\n$values"
         return active + comparisons.filterKeys { it != mode }.entries.joinToString("") {
             "\n\n${it.key}\n${it.value}"
         }

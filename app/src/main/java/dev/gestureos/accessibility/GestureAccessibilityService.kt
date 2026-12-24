@@ -30,6 +30,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import dev.gestureos.R
 import dev.gestureos.face.HybridControl
+import dev.gestureos.face.InputMode
+import dev.gestureos.gaze.*
 import dev.gestureos.face.VisionSession
 import dev.gestureos.face.Decision
 import dev.gestureos.service.SessionStats
@@ -72,6 +74,8 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
     private var pointer = PointerTracker(config)
     private var hybrid = HybridControl(config,VisionSession.plan)
     private var decision = Decision()
+    private var gaze: GazeCursorProvider? = null
+    private var gazeState = GazeStatus.LOST
     private var engine: SystemInteractionEngine? = null
     private val dispatchGuard = DispatchGuard()
     private var motionConfig = MotionConfig()
@@ -99,6 +103,16 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
             val active = engine ?: return
             if (dispatchGuard.timedOut(now)) {
                 disarm(getString(R.string.system_dispatch_timeout))
+                return
+            }
+            if (gaze != null) {
+                val expired = active.expire(now)
+                if (expired != latest) {
+                    gaze?.interrupt()
+                    decision = Decision()
+                    render(expired,null)
+                }
+                handler.postDelayed(this,50)
                 return
             }
             val previous = pointer.sample
@@ -165,6 +179,12 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
             disarm(getString(R.string.system_prerequisites_lost))
             return
         }
+        gaze = GazeStore(this).provider()
+        if (VisionSession.plan.mode == InputMode.EYE_PREVIEW ||
+            VisionSession.plan.mode == InputMode.EYE_CONTROL && gaze?.settings?.visible != true) {
+            disarm(getString(R.string.need_gaze))
+            return
+        }
         activatedAt = SystemClock.uptimeMillis()
         initialized = false
         config = CursorSettings.load(this)
@@ -179,6 +199,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
         drawLatency = null
         feedbackUntil = 0L
         val view = SystemCursorOverlay(this).apply {
+            gazeStyle = gaze?.settings
             onGeometryChanged = { updateArea() }
             onCursorDraw = { latency ->
                 drawLatency = latency
@@ -248,6 +269,21 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
             initialized = active.enable(alignment, display.rotation, activatedAt, requirements())
         }
         val start = SystemClock.elapsedRealtimeNanos()
+        if (frame.plan !== VisionSession.plan || !initialized) return
+        if (frame.plan.mode == InputMode.EYE_CONTROL) {
+            val value = gaze?.update(frame.face,now) ?: return
+            decision = value.decision
+            gazeState = value.status
+            val update = active.observeGaze(alignment,value,frame.observedAtMs,now,dispatchGuard.busy)
+            SessionStats.gaze(value,SystemClock.elapsedRealtimeNanos()-start)
+            if (!active.enabled) {
+                disarm(getString(R.string.system_geometry_changed))
+                return
+            }
+            render(update,frame.observedAtMs)
+            update.request?.let { dispatch(active,it,display) }
+            return
+        }
         val input = pointer.update(frame.landmarks, frame.width, frame.height, frame.observedAtMs, now, frame.patch, frame.side)
         if (frame.plan !== VisionSession.plan) return
         val previousLock = decision.lock
@@ -346,7 +382,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
     private fun render(update: SystemInteractionUpdate, observedAtMs: Long?) {
         latest = update.copy(request = null)
         if (engine?.pending == null && dispatchGuard.busy) dispatchGuard.invalidate()
-        val result = decision.visual(pointer.sample.visual(update.cursor))
+        val result = if (gaze != null) update.cursor else decision.visual(pointer.sample.visual(update.cursor))
         val motionActive = result.position == null && update.motion.state != MotionState.IDLE
         val normalized = if (motionActive) engine?.pending?.position ?: lastAim else result.position
         if (result.position != null) lastAim = result.position
@@ -369,6 +405,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
     private var lastAim: CursorPoint? = CursorPoint(0.5f, 0.5f)
 
     private fun interactionLabel(): String {
+        if (gaze != null && gazeState == GazeStatus.RECENTER) return getString(R.string.recenter_warning)
         if (decision.paused) return getString(R.string.face_paused)
         if (decision.lock != null && decision.action == null) return getString(R.string.wink_locked)
         if (latest.waitingForDispatch) return getString(R.string.system_waiting_dispatch)
@@ -421,7 +458,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
 
     private fun publish(message: String) {
         SystemCursorStore.publish(SystemCursorStatus(connected, overlay?.pointerVisible == true,
-            overlay?.pointerPosition, pointer.sample.visual(latest.cursor).state, latest.cursor.progress,
+            overlay?.pointerPosition, if (gaze != null) latest.cursor.state else pointer.sample.visual(latest.cursor).state, latest.cursor.progress,
             engine?.tapOutcome ?: SystemCursorStore.current.outcome, drawLatency, message,
             interaction = interactionLabel(), action = actionLabel(engine?.lastAction),
             actionOutcome = engine?.outcome ?: SystemCursorStore.current.actionOutcome, actionFeedback = actionFeedback()))
@@ -435,6 +472,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
 
     private fun stopMode(message: String) {
         handler.removeCallbacks(watchdog)
+        gaze = null
         pointer.reset()
         hybrid.interrupt()
         decision = Decision()

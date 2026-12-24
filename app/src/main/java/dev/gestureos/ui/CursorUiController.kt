@@ -26,6 +26,8 @@ import dev.gestureos.cursor.PointerTracker
 import dev.gestureos.service.SessionStats
 import dev.gestureos.R
 import dev.gestureos.face.HybridControl
+import dev.gestureos.face.InputMode
+import dev.gestureos.gaze.*
 import dev.gestureos.face.VisionSession
 import dev.gestureos.face.Decision
 import dev.gestureos.interaction.SystemAction
@@ -55,6 +57,9 @@ class CursorUiController(
     private var lastLatency = 0L
     private var hybrid = HybridControl(config,VisionSession.plan)
     private var decision = Decision()
+    private var gaze: GazeCursorProvider? = null
+    private var gazeAt = -1L
+    private var gazeState = GazeStatus.LOST
     private var enabled = false
     private var renderingEnabled = false
     private var enabledAt = 0L
@@ -113,6 +118,9 @@ class CursorUiController(
     fun cameraStopped() { disable(); binding.cursorEnabled.isEnabled = false }
 
     fun resetTracking() {
+        gaze = if (enabled) GazeStore(activity).provider() else null
+        binding.cursorArea.gazeStyle = gaze?.settings
+        gazeAt = -1
         pointer.reset()
         hybrid = HybridControl(config,VisionSession.plan)
         decision = Decision()
@@ -127,6 +135,14 @@ class CursorUiController(
 
     fun expire(nowMs: Long) {
         if (!enabled) return
+        gaze?.let {
+            if (gazeAt >= 0 && nowMs-gazeAt > 300) {
+                gazeAt = -1
+                gazeState = GazeStatus.LOST
+                render(it.interrupt().cursor)
+            }
+            return
+        }
         val previous = pointer.sample
         val current = pointer.expire(nowMs)
         if (current != previous) {
@@ -141,6 +157,16 @@ class CursorUiController(
         if (!enabled || frame.observedAtMs < enabledAt) return
         val start = SystemClock.elapsedRealtimeNanos()
         val now = SystemClock.uptimeMillis()
+        if (frame.plan !== VisionSession.plan) return
+        if (frame.plan.mode == InputMode.EYE_CONTROL) {
+            val value = gaze?.update(frame.face,now) ?: return
+            gazeAt = frame.observedAtMs
+            gazeState = value.status
+            decision = value.decision
+            SessionStats.gaze(value, SystemClock.elapsedRealtimeNanos()-start)
+            feedback(value.cursor,frame.observedAtMs)
+            return
+        }
         val input = pointer.update(frame.landmarks, frame.width, frame.height,
             frame.observedAtMs, now, frame.patch, frame.side)
         if (frame.plan !== VisionSession.plan) return
@@ -159,7 +185,11 @@ class CursorUiController(
         SessionStats.pointer(input, SystemClock.elapsedRealtimeNanos() - start)
         binding.overlay.setActiveRegion(if (config.movement == Movement.ABSOLUTE)
             projection?.visibleBounds?.region(config.activeRegion) else null)
-        render(result, frame.observedAtMs)
+        feedback(result,frame.observedAtMs)
+    }
+
+    private fun feedback(result: CursorResult, at: Long) {
+        render(result,at)
         if (decision.paused) binding.cursorFeedback.setText(R.string.face_paused)
         else if (decision.action != null && decision.action != SystemAction.TAP) {
             binding.cursorFeedback.text = activity.getString(R.string.practice_action, decision.action?.name)
@@ -179,6 +209,12 @@ class CursorUiController(
         val position = result.position?.let { activity.getString(R.string.cursor_position, it.x * 100, it.y * 100) }
             ?: activity.getString(R.string.cursor_hidden)
         val ratio = result.pinchRatio?.let { activity.getString(R.string.cursor_ratio, it) } ?: "—"
+        if (gaze != null) {
+            binding.cursorStatus.text = activity.getString(R.string.gaze_state,
+                activity.resources.getStringArray(R.array.gaze_states)[gazeState.ordinal],position)
+            lastState = result.state.name
+            return
+        }
         binding.cursorStatus.text = activity.getString(R.string.cursor_status, pointer.sample.state.name + " · " + result.state.name, position, ratio,
             (result.progress * 100).toInt(), activity.getString(if (result.armed) R.string.cursor_armed else R.string.cursor_not_armed))
         if (result.state.name != lastState) {

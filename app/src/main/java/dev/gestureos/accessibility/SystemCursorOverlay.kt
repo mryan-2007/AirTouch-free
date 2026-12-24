@@ -3,6 +3,8 @@ package dev.gestureos.accessibility
 import dev.gestureos.ui.PointerDraw
 import android.content.Context
 import android.graphics.Canvas
+import dev.gestureos.gaze.GazeSettings
+import dev.gestureos.gaze.GazeStore
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.SystemClock
@@ -22,6 +24,7 @@ class SystemCursorOverlay(context: Context) : View(context) {
     private var result = CursorResult()
     private var outcome = TapOutcome.NONE
     private var frameAt: Long? = null
+    var gazeStyle: GazeSettings? = null
     private val draw = PointerDraw(this)
     private var interactionLabel = ""
     private val screenOrigin = IntArray(2)
@@ -56,7 +59,7 @@ class SystemCursorOverlay(context: Context) : View(context) {
         getLocationOnScreen(screenOrigin)
         val hotX = position.x - screenOrigin[0]
         val hotY = position.y - screenOrigin[1]
-        val radius = 11f * density
+        val radius = (gazeStyle?.radius ?: 11f) * density
         // Inset only the ring. The dot always marks the exact dispatch hotspot.
         val margin = minOf(radius * 1.5f, width / 2f, height / 2f)
         val x = hotX.coerceIn(margin, width - margin)
@@ -65,7 +68,7 @@ class SystemCursorOverlay(context: Context) : View(context) {
             result.state == CursorState.TRACKING_LOST -> Color.rgb(255, 107, 107)
             result.state == CursorState.CLICKED && outcome == TapOutcome.SUCCEEDED -> Color.rgb(117, 228, 189)
             result.state == CursorState.PINCHING || result.state == CursorState.CLICK_CONFIRMING -> Color.rgb(255, 210, 90)
-            else -> Color.rgb(89, 210, 255)
+            else -> (gazeStyle?.let { GazeStore.color(it) } ?: Color.rgb(89, 210, 255))
         }
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 5f * density

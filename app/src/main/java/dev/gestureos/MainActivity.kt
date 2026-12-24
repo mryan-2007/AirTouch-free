@@ -55,6 +55,8 @@ import dev.gestureos.service.TrackingStatus
 import dev.gestureos.service.TrackingStore
 import dev.gestureos.ui.CursorUiController
 import dev.gestureos.ui.ControlStudio
+import dev.gestureos.face.InputMode
+import dev.gestureos.gaze.*
 import dev.gestureos.face.VisionSession
 import dev.gestureos.ui.MotionTuningDialog
 import dev.gestureos.ui.PreviewProjection
@@ -218,7 +220,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun selectMode(mode: InteractionMode) {
-        if (!VisionSession.plan.mode.usesHand) {
+        val input = VisionSession.plan.mode
+        if (input == InputMode.EYE_CONTROL && (GazeStore(this).model() == null || !GazeStore(this).settings.visible)) {
+            renderMode(InteractionModes.current)
+            android.widget.Toast.makeText(this,R.string.need_gaze,android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        if (input == InputMode.EYE_PREVIEW || !input.usesHand && mode == InteractionMode.VOLUME) {
             renderMode(InteractionModes.current)
             binding.cameraStatus.setText(R.string.practice_only)
             android.widget.Toast.makeText(this,R.string.practice_only,android.widget.Toast.LENGTH_LONG).show()
@@ -414,6 +422,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun suspendActions() {
+        studio.cancelExercise()
         cursorUi.cameraStopped()
         disarmVolume()
         binding.volumeEnabled.isEnabled = false
@@ -447,10 +456,10 @@ class MainActivity : ComponentActivity() {
             frameOrientation = frame.orientationGeneration
         }
         lastFrameAt = frame.observedAtMs
-        val projection = PreviewProjection.from(frame, binding.preview)
+        val projection = if (frame.plan.mode.usesHand || studio.needsProjection) PreviewProjection.from(frame, binding.preview) else null
         if (projection != null && frame.landmarks.size == 21 && frame.landmarks.all { it.isFinite() }) {
             binding.overlay.show(projection.landmarks(frame))
-        } else binding.overlay.show(FloatArray(0))
+        } else if (frame.plan.mode.usesHand) binding.overlay.show(FloatArray(0))
         cursorUi.onFrame(frame, projection)
         studio.frame(frame,projection)
         val recognition = frame.recognition
@@ -459,6 +468,11 @@ class MainActivity : ComponentActivity() {
         lastLabels = frame.observedAtMs
         if (binding.showMetrics.isChecked) binding.metrics.text = SessionStats.summary()
         binding.cameraStatus.setText(if (frame.comparing) R.string.gpu_trial else R.string.camera_live)
+        if (!frame.plan.mode.usesHand) {
+            binding.gesture.setText(if (frame.plan.mode == InputMode.EYE_CONTROL) R.string.gaze_mode else R.string.iris_view)
+            binding.recognitionState.setText(if (frame.face?.face?.safe == true) R.string.suitable else R.string.no_face)
+            return
+        }
         binding.gesture.text = gestureName(recognition.gesture)
         binding.recognitionState.text = when (recognition.state) {
             RecognitionState.NO_HAND -> getString(R.string.state_no_hand)

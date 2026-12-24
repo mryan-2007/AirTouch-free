@@ -2,6 +2,8 @@ package dev.gestureos.ui
 
 import android.content.Context
 import android.graphics.Canvas
+import dev.gestureos.gaze.GazeSettings
+import dev.gestureos.gaze.GazeStore
 import android.graphics.Color
 import android.graphics.Paint
 import android.os.SystemClock
@@ -19,6 +21,7 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
     private val density = resources.displayMetrics.density
     private val inset = 14f * density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    var gazeStyle: GazeSettings? = null
     private val draw = PointerDraw(this)
     private var cursor = CursorResult()
     private var pendingFrameAt: Long? = null
@@ -133,13 +136,13 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
         val position = draw.next() ?: return
         val x = inset + position.x * (width - 2 * inset).coerceAtLeast(1f)
         val y = inset + position.y * (height - 2 * inset).coerceAtLeast(1f)
-        val radius = 10f * density
+        val radius = (gazeStyle?.radius ?: 10f) * density
         paint.style = Paint.Style.FILL
         paint.color = Color.BLACK
         canvas.drawCircle(x, y, radius + 2 * density, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = 3 * density
-        paint.color = if (cursor.state == CursorState.POINTING) Color.rgb(117, 228, 189) else Color.rgb(255, 208, 91)
+        paint.color = if (cursor.state == CursorState.POINTING) (gazeStyle?.let { GazeStore.color(it) } ?: Color.rgb(117, 228, 189)) else Color.rgb(255, 208, 91)
         canvas.drawCircle(x, y, radius, paint)
         canvas.drawLine(x - radius - 3 * density, y, x + radius + 3 * density, y, paint)
         canvas.drawLine(x, y - radius - 3 * density, x, y + radius + 3 * density, paint)
