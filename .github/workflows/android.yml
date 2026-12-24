@@ -38,6 +38,25 @@ jobs:
           ./gradlew --no-daemon --console=plain --stacktrace --continue \
             :app:prepareHandModel assembleDebug test lint 2>&1 | tee gradle-build.log
 
+      - name: Report unit test counts and filter comparison
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          for variant in ("Debug", "Release"):
+              folder = Path("app/build/test-results") / f"test{variant}UnitTest"
+              suites = [ET.parse(p).getroot() for p in folder.glob("TEST-*.xml")]
+              totals = {k: sum(int(s.get(k)) for s in suites)
+                        for k in ("tests", "failures", "errors", "skipped")}
+              print(variant, totals)
+              if not totals["tests"] or totals["failures"] or totals["errors"]:
+                  raise SystemExit(f"Check {variant} test reports")
+              for suite in suites:
+                  if suite.get("name").endswith(".PointerTrackerTest"):
+                      print(suite.findtext("system-out", "").strip())
+          PY
+
       - name: Verify signature, alignment, permissions and offline assets
         shell: bash
         run: |

@@ -571,7 +571,7 @@ class MainActivity : ComponentActivity() {
         fun profile(title: Int, cap: Int) {
             profiles.addView(Button(this).apply {
                 setText(title)
-                setOnClickListener { fps.setText(cap.toString()) }
+                setOnClickListener { fps.setText(java.text.NumberFormat.getIntegerInstance(java.util.Locale.ROOT).format(cap)) }
             })
         }
         profile(R.string.battery, 12)
