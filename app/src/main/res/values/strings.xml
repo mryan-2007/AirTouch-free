@@ -5,9 +5,9 @@
     <string name="system_cursor_enable">Enable system-wide cursor</string>
     <string name="accessibility_settings">Accessibility settings</string>
     <string name="accessibility_service_name">AirTouch cursor control</string>
-    <string name="accessibility_service_summary">Point and pinch to tap, move two fingers to scroll, or swipe three fingers for Back and Home.</string>
-    <string name="accessibility_service_description">AirTouch draws a touch-through cursor and performs confirmed pinch taps, two-finger scrolling swipes and three-finger Back/Home navigation. Enable camera tracking and the separate system-wide cursor switch in AirTouch to activate it. Camera frames stay on this device. Stop tracking or disable the cursor to end control.</string>
-    <string name="system_help">System cursor activation enables background tracking for Home and other apps. Manually enable AirTouch cursor control in Android Accessibility settings, then activate this switch. If Android shows Restricted setting, open App permissions → ⋮ → Allow restricted settings, then return to Accessibility. Tune cursor applies to both cursor modes.</string>
+    <string name="accessibility_service_summary">Point by hand or calibrated gaze. Pinch or wink to select.</string>
+    <string name="accessibility_service_description">AirTouch draws a touch-through cursor and performs calibrated gaze and wink actions, pinch taps, two-finger scrolling swipes and three-finger Back/Home navigation. Enable camera tracking and the separate system-wide cursor switch in AirTouch to activate it. Camera frames stay on this device. Stop tracking or disable the cursor to end control.</string>
+    <string name="system_help">System cursor activation enables background tracking for Home and other apps. Manually enable AirTouch cursor control in Android Accessibility settings, then activate this switch. If Android shows Restricted setting, open App permissions → ⋮ → Allow restricted settings, then return to Accessibility. For gaze, use Eye Control Settings.</string>
     <string name="system_enable_requirements">Start the camera and manually enable AirTouch cursor control in Accessibility settings.</string>
     <string name="system_connected">Accessibility connected</string>
     <string name="system_disconnected">Accessibility disconnected. Enable it manually in Settings.</string>
@@ -147,8 +147,8 @@
     <string name="cursor_enable">Enable in-app cursor</string>
     <string name="cursor_tune">Tune cursor</string>
     <string name="cursor_target">Target %1$d</string>
-    <string name="cursor_selected">Selected target %1$d · total selections: %2$d. Release and point before another pinch.</string>
-    <string name="cursor_missed">Pinch confirmed between targets. Point at a target and try again.</string>
+    <string name="cursor_selected">Selected target %1$d · total selections %2$d.</string>
+    <string name="cursor_missed">Selection landed between targets. Try again.</string>
     <string name="cursor_help">Point naturally with one index finger. Close your fist to reposition in relative mode. Move within the preview rectangle, then touch thumb to index and hold briefly to select a target.</string>
     <string name="cursor_off">Cursor off. Cursor mode and volume mode are mutually exclusive.</string>
     <string name="cursor_ready">Show a released pointing pose to arm the cursor. Selections affect only the six targets.</string>

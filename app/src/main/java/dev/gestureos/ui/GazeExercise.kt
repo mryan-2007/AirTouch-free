@@ -19,7 +19,7 @@ class GazeExercise(
     private val validation: Boolean, private val stop: () -> Unit,
     private val finish: (GazeModel?,String?) -> Unit,
 ) : FrameLayout(activity) {
-    private val rotation = store.rotation
+    private val exerciseRotation = store.rotation
     private val prior = store.model()
     private val settings = store.settings
     private val plan = VisionSession.plan
@@ -53,6 +53,7 @@ class GazeExercise(
     private var ended = false
 
     init {
+        setWillNotDraw(false)
         isClickable = true
         keepScreenOn = true
         setBackgroundColor(Color.rgb(7,19,28))
@@ -81,8 +82,8 @@ class GazeExercise(
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(changed,l,t,r,b)
-        val width = (width-paddingLeft-paddingRight-1).toFloat()
-        val height = (height-paddingTop-paddingBottom-1).toFloat()
+        val width = (this.width-paddingLeft-paddingRight-1).toFloat()
+        val height = (this.height-paddingTop-paddingBottom-1).toFloat()
         if (width <= 0 || height <= 0) return
         if (w > 0 && (w != width || h != height)) {
             ended = true
@@ -125,7 +126,7 @@ class GazeExercise(
 
     fun frame(sample: FaceSample, now: Long) {
         if (ended || w <= 0) return
-        if (rotation != store.rotation || VisionSession.plan !== plan) {
+        if (exerciseRotation != store.rotation || VisionSession.plan !== plan) {
             finish(null,null)
             return
         }

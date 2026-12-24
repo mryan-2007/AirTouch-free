@@ -120,6 +120,7 @@ class CursorUiController(
     fun resetTracking() {
         gaze = if (enabled) GazeStore(activity).provider() else null
         binding.cursorArea.gazeStyle = gaze?.settings
+        binding.cursorFeedback.setText(if (gaze != null) R.string.gaze_prompt else R.string.cursor_help)
         gazeAt = -1
         pointer.reset()
         hybrid = HybridControl(config,VisionSession.plan)
@@ -196,7 +197,7 @@ class CursorUiController(
         } else if (result.clicked && result.position != null) {
             if (!binding.cursorArea.select(result.position)) {
                 binding.cursorFeedback.setText(R.string.cursor_missed)
-                Log.i("GestureOSCursor", "Confirmed pinch outside targets")
+                Log.i("GestureOSCursor", "Selection outside targets")
             }
         }
     }

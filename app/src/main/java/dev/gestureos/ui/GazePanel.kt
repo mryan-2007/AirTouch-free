@@ -57,13 +57,17 @@ class GazePanel(private val panel: SettingsPanel, private val b: ActivityMainBin
         if (test && !draft.visible) { message(R.string.need_gaze); return }
         store.settings = draft
         VisionSession.select(activity,InputMode.EYE_PREVIEW)
+        val startedRotation = store.rotation
         val active = GazeExercise(activity,store,extended,quick,test,{ b.toggleCamera.performClick() }) { model, report ->
             cancel()
             refresh()
             if (model != null) {
                 AlertDialog.Builder(activity).setTitle(R.string.save_profile)
                     .setMessage(quality(model)).setNegativeButton(android.R.string.cancel,null)
-                    .setPositiveButton(R.string.save_profile) { _,_ -> store.save(model); refresh() }.show()
+                    .setPositiveButton(R.string.save_profile) { _,_ ->
+                        if (startedRotation == store.rotation) store.save(model) else message(R.string.need_gaze)
+                        refresh()
+                    }.show()
             } else if (report != null) {
                 AlertDialog.Builder(activity).setMessage(report)
                     .setNeutralButton(R.string.relative_gaze) { _,_ -> store.method = EyeMethod.RELATIVE; refresh() }

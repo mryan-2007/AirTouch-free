@@ -267,7 +267,9 @@ class MainActivity : ComponentActivity() {
             (tracking.phase == TrackingPhase.RUNNING && status.connected && service != null)
         val connection = getString(if (status.connected) R.string.system_connected else R.string.system_disconnected)
         val point = status.position?.let { getString(R.string.system_position, it.x, it.y) } ?: getString(R.string.cursor_hidden)
-        binding.systemCursorStatus.text = getString(R.string.system_status, connection,
+        binding.systemCursorStatus.text = if (VisionSession.plan.mode == InputMode.EYE_CONTROL)
+            getString(R.string.gaze_system,connection,point,status.latencyMs?.toString() ?: "—",status.message)
+        else getString(R.string.system_status, connection,
             getString(if (status.overlayVisible) R.string.system_overlay_visible else R.string.system_overlay_hidden),
             point, status.state.name, (status.progress * 100).toInt(), status.outcome.name,
             status.latencyMs?.toString() ?: "—", status.message)

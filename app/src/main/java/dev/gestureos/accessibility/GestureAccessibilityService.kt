@@ -125,7 +125,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
             } else active.expire(now)
             if (initialized && (expired != latest || previous != current)) render(expired, null)
             if (SystemCursorStore.current.overlayVisible != (overlay?.pointerVisible == true)) {
-                publish(getString(R.string.system_active))
+                publish(getString(if (gaze != null) R.string.gaze_active else R.string.system_active))
             }
             handler.postDelayed(this, 50)
         }
@@ -398,7 +398,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
         }
         if (now - lastStatusAt >= 150 || update.request != null) {
             lastStatusAt = now
-            publish(getString(R.string.system_active))
+            publish(getString(if (gaze != null) R.string.gaze_active else R.string.system_active))
         }
     }
 

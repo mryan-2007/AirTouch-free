@@ -54,7 +54,20 @@ class SystemCursorOverlay(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (!pointerVisible) return
+        if (!pointerVisible) {
+            if (gazeStyle != null && interactionLabel.isNotEmpty()) {
+                paint.textSize = 14f * density
+                val tx = maxOf(8*density,(width-paint.measureText(interactionLabel))/2)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 4*density
+                paint.color = Color.BLACK
+                canvas.drawText(interactionLabel,tx,64*density,paint)
+                paint.style = Paint.Style.FILL
+                paint.color = Color.WHITE
+                canvas.drawText(interactionLabel,tx,64*density,paint)
+            }
+            return
+        }
         val position = draw.next() ?: return
         getLocationOnScreen(screenOrigin)
         val hotX = position.x - screenOrigin[0]

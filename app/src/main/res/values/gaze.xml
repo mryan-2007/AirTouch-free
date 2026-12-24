@@ -53,4 +53,10 @@
         <item>Maximum speed · screens per second</item><item>Edge compensation %</item>
         <item>Head compensation %</item><item>Wink sensitivity ×</item><item>Cursor radius dp</item>
     </string-array>
+    <string name="gaze_active">Eye Control is on. Hold the cursor steady and use a calibrated right wink to select.</string>
+    <string name="gaze_prompt">Aim at a target and wait for Steady. Wink right and reopen to select after Eye Calibration.</string>
+    <string name="gaze_summary">%1$s · Face %2$s\n%3$s</string>
+    <string name="gaze_system">%1$s · %2$s · analysis → draw %3$s ms\n%4$s</string>
+    <string name="gaze_ready">Gaze and winks calibrated</string>
+    <string name="need_winks">Movement only · complete Eye Calibration for clicks</string>
 </resources>

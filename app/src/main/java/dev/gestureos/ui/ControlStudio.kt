@@ -59,6 +59,21 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
     private fun summary() {
         val mode = VisionSession.plan.mode
         b.cursorArea.eyePreview = mode == InputMode.EYE_PREVIEW && page != Page.GAZE
+        if (mode == InputMode.EYE_CONTROL) {
+            val store = dev.gestureos.gaze.GazeStore(activity)
+            val fit = store.model()
+            val status = when {
+                fit == null -> R.string.gaze_none
+                !store.settings.visible -> R.string.need_gaze
+                fit.error > .14f -> R.string.gaze_poor
+                ready == null -> R.string.need_winks
+                else -> R.string.gaze_ready
+            }
+            val method = if (store.method == dev.gestureos.gaze.EyeMethod.DIRECT) R.string.direct_gaze else R.string.relative_gaze
+            b.summary.text = activity.getString(R.string.gaze_summary,activity.getString(method),
+                if (reliable) "✓" else "…",activity.getString(status))
+            return
+        }
         val profile = if (CursorSettings.saved(activity,"active") == null) R.string.default_profile else R.string.hand_profile
         val handLabel = if (!mode.usesHand) "—" else if (handSeen) "✓" else "…"
         val faceLabel = if (!mode.usesFace) "—" else if (reliable) "✓" else "…"
