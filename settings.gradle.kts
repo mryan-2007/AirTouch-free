@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "GestureOS"
+rootProject.name = "AirTouch"
 include(":app")

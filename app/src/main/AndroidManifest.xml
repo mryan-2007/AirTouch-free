@@ -19,6 +19,9 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.GestureOS">
+        <!-- Drop MediaPipe metrics before DataTransport can queue them for upload. -->
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
         <service android:name=".service.TrackingService" android:exported="false"
             android:foregroundServiceType="camera" android:stopWithTask="false" />
         <service android:name=".accessibility.GestureAccessibilityService"
