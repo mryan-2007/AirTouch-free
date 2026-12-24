@@ -38,9 +38,15 @@ class HybridControl(private val config: CursorConfig, private val plan: VisionPl
     fun update(input: PointerSample, sample: FaceSample?, at: Long, now: Long): Decision {
         val mode = plan.mode
         if (mode == InputMode.HAND) return Decision()
+        // Neutral can clear a motion latch even while no gesture is allowed to dispatch.
+        if (mode.usesWink && input.motion == MotionPose.NEUTRAL && input.pose.tracked) {
+            interrupt()
+            return Decision(allowed = wink?.paused != true, pinch = false, paused = wink?.paused == true)
+        }
         val point = input.point
         val reject = Decision(false,false,paused = wink?.paused == true)
         if (!mode.usesWink || wink == null || point == null || !input.actionable ||
+            result.locked?.let { point.distance(it) > 0.20f } == true ||
             now-at !in 0..200 || (sample != null && (sample.at != at || sample.count != 1 || sample.face?.safe != true))) {
             interrupt()
             return reject

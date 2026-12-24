@@ -53,7 +53,7 @@ jobs:
               if not totals["tests"] or totals["failures"] or totals["errors"]:
                   raise SystemExit(f"Check {variant} test reports")
               for suite in suites:
-                  if suite.get("name").endswith(".PointerTrackerTest"):
+                  if suite.get("name").endswith((".PointerTrackerTest", ".PrecisionTest")):
                       print(suite.findtext("system-out", "").strip())
           PY
 

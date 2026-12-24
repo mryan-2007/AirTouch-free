@@ -27,6 +27,29 @@ class PrecisionTest {
         assertTrue(path.zipWithNext().all { (a,b) -> a.x <= b.x && a.y <= b.y && a.distance(b) < 0.04f })
     }
 
+    @Test fun compareReentryFromBeyondTheRegionAt30Hz() {
+        // Before the first reversal both filters are stationary, so the legacy path
+        // uses the unchanged One Euro recurrence without the new boundary argument.
+        val before = OneEuroFilter(config)
+        val after = OneEuroFilter(config)
+        var previous: CursorPoint? = null
+        var oldFrame = -1
+        var newFrame = -1
+        for (i in 0..39) {
+            val t = i * 1000L / 30
+            val raw = CursorPoint(if (i < 20) 0.90f else 0.79f, 0.5f)
+            val old = map(config,before.update(raw,t).x,raw.y)
+            val mapped = map(config,raw.x,raw.y)
+            val current = after.update(mapped,t,previous)
+            previous = current
+            if (i >= 20 && old.x < 1 && oldFrame < 0) oldFrame = i-20
+            if (i >= 20 && current.x < 1 && newFrame < 0) newFrame = i-20
+        }
+        println("Re-entry intervals at 30 Hz, before/after: $oldFrame / $newFrame")
+        assertEquals(0,newFrame)
+        assertTrue(oldFrame > newFrame)
+    }
+
     @Test fun discardEdgeDebtAndReverseAtFirstInwardSample() {
         val mouse = RelativeMouse(config.copy(sensitivity = 3f))
         val filter = OneEuroFilter(config)

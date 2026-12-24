@@ -79,6 +79,7 @@ data class TrackingFrame(
     val plan: VisionPlan,
     val face: FaceSample?,
     val faceFps: Float,
+    val sequence: Long,
 )
 
 /** Service-owned capture and inference. Preview attachment never creates another camera session. */
@@ -130,6 +131,7 @@ class CameraSession(
     private val pending = AtomicReference<TrackingFrame?>()
     private val replaced = AtomicLong()
     private var analyzed = 0L
+    private var deliveredSequence = 0L
     private var lastFrameMs = -1L
     private var fpsWindowMs = 0L
     private var fpsCount = 0
@@ -308,13 +310,18 @@ class CameraSession(
                 processedFps, throttleSkips, now, sessionGeneration, captureOrientation.generation,
                 captureOrientation.displayRotation, result.side, patch, result.delegate, result.transitioning,
                 meter.fps, (prepared - start) / 1_000_000f, (done - detected) / 1_000_000f,
-                maxOf(throttleSkips, meter.count - analyzed) + replaced.get(), delay, active, face, faceFps)
+                maxOf(throttleSkips, meter.count - analyzed) + replaced.get(), delay, active, face, faceFps, analyzed)
             // At most one posted delivery. An overloaded UI never replays old gesture frames.
             if (pending.getAndSet(frame) == null) {
                 main.execute {
                     val fresh = pending.getAndSet(null) ?: return@execute
                     if (!closed.get() && !failed.get() && fresh.plan === VisionSession.plan && orientation.get().generation == fresh.orientationGeneration) {
-                        onFrame(fresh)
+                        // A coalesced slot could have contained an eye closure, second face or hand loss.
+                        val interrupted = fresh.sequence != deliveredSequence + 1
+                        deliveredSequence = fresh.sequence
+                        onFrame(if (interrupted && fresh.plan.mode.usesFace) {
+                            fresh.copy(face = FaceSample(fresh.observedAtMs,null,-1))
+                        } else fresh)
                     }
                 }
             } else replaced.incrementAndGet()
