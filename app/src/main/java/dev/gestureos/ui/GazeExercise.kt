@@ -9,6 +9,7 @@ import android.view.ViewGroup
 import android.view.WindowInsets
 import android.widget.*
 import androidx.activity.ComponentActivity
+import androidx.core.graphics.withTranslation
 import dev.gestureos.R
 import dev.gestureos.cursor.CursorPoint
 import dev.gestureos.face.*
@@ -40,10 +41,9 @@ class GazeBoard(context: Context) : FrameLayout(context) {
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.save()
-        canvas.translate(paddingLeft.toFloat(),paddingTop.toFloat())
-        onPaint?.invoke(canvas)
-        canvas.restore()
+        canvas.withTranslation(paddingLeft.toFloat(),paddingTop.toFloat()) {
+            onPaint?.invoke(this)
+        }
     }
 }
 
