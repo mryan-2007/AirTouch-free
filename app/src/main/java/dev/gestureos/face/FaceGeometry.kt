@@ -3,8 +3,8 @@ package dev.gestureos.face
 import dev.gestureos.recognition.Point3
 import kotlin.math.*
 
-enum class InputMode { HAND, HAND_WINK, COMBINED, EYE_PREVIEW;
-    val usesHand get() = this != EYE_PREVIEW
+enum class InputMode { HAND, HAND_WINK, COMBINED, EYE_PREVIEW, EYE_CONTROL;
+    val usesHand get() = this != EYE_PREVIEW && this != EYE_CONTROL
     val usesFace get() = this != HAND
     val usesWink get() = usesHand && usesFace
     val usesPinch get() = this == HAND || this == COMBINED

@@ -1,6 +1,7 @@
 package dev.gestureos.accessibility
 
 import dev.gestureos.face.Decision
+import dev.gestureos.gaze.GazeOutput
 import dev.gestureos.cursor.CursorConfig
 import dev.gestureos.cursor.CursorPoint
 import dev.gestureos.cursor.PointerSample
@@ -72,6 +73,27 @@ class SystemInteractionEngine(private val config: CursorConfig, motionConfig: Mo
         previousPose = MotionPose.NONE
         previousWrist = null
         latest = SystemInteractionUpdate(cursor = CursorResult(if (lost) CursorState.TRACKING_LOST else CursorState.IDLE))
+    }
+
+    /** Gaze uses the same display generation and transport reservation, independent of hand state. */
+    fun observeGaze(frame: FrameAlignment, gaze: GazeOutput, at: Long, now: Long,
+                    transportBusy: Boolean): SystemInteractionUpdate {
+        if (!enabled || frame != alignment) {
+            disable()
+            return latest
+        }
+        val previous = lastFrameAt
+        if (at < enabledAt || now-at !in 0..200 || previous != null && at <= previous) return interrupt()
+        lastFrameAt = at
+        val d = gaze.decision
+        val lock = d.lock
+        val action = d.action
+        val request = if (action != null && d.allowed && !d.paused && !action.isSwipe &&
+            gaze.cursor.clicked && lock != null && lock.finite() && lock == lock.clamped() &&
+            lock == gaze.cursor.position && previous != null && at-previous in 1..190 &&
+            !transportBusy && pending == null) reserve(action,lock,now) else null
+        latest = SystemInteractionUpdate(gaze.cursor,request=request,waitingForDispatch=transportBusy)
+        return latest
     }
 
     /** Uncertain observations never enter the action machines. A fist may only clear the neutral latch. */
