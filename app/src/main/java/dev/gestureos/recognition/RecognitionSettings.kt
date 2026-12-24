@@ -10,7 +10,8 @@ object RecognitionSettings {
             holdMs = preferences.getLong("holdMs", 400),
             cooldownMs = preferences.getLong("cooldownMs", 600),
             smoothingAlpha = preferences.getFloat("alpha", 0.65f),
-            maxFps = preferences.getInt("fps", 12),
+            maxFps = preferences.getInt("fps", 24),
+            compareGpu = preferences.getBoolean("compareGpu", false),
             extendedAngle = preferences.getFloat("angle", 155f),
         )
     }.getOrDefault(RecognitionConfig())
