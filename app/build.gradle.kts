@@ -20,8 +20,8 @@ android {
         applicationId = "dev.gestureos"
         minSdk = 33
         targetSdk = 35
-        versionCode = 13
-        versionName = "0.1.0"
+        versionCode = 14
+        versionName = "0.2.0"
         // Keep both supported ARM architectures.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
