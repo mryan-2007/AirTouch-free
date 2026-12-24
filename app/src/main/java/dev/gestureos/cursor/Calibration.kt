@@ -68,7 +68,7 @@ class HandCalibration(private val original: CursorConfig) {
 
     fun retry(step: Int) {
         require(step in 0..index)
-        while (points.size > step) points.removeLast()
+        while (points.size > step) points.removeAt(points.lastIndex)
         window.clear()
         error = null
         if (step < 5) candidate = null
