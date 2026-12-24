@@ -1,0 +1,94 @@
+<resources>
+    <string name="sections">AirTouch · Menu</string>
+    <string-array name="pages">
+        <item>Home</item><item>Hand Calibration</item><item>Eye Calibration</item>
+        <item>Control Modes</item><item>Gesture Mapping</item><item>Performance</item>
+        <item>Diagnostics</item><item>Permissions</item>
+    </string-array>
+    <string-array name="input_names">
+        <item>Hand Only</item><item>Hand + Wink</item><item>Combined</item><item>Eye Preview</item>
+    </string-array>
+    <string-array name="sliders">
+        <item>Horizontal sensitivity ×</item><item>Vertical sensitivity ×</item>
+        <item>Horizontal offset %</item><item>Vertical offset %</item><item>Acceleration ×</item>
+        <item>Precision sensitivity %</item><item>Movement smoothing %</item>
+        <item>Stationary dead zone %</item><item>Edge compensation %</item>
+        <item>Click stabilization ms</item><item>Region width %</item><item>Region height %</item>
+        <item>Region center X %</item><item>Region center Y %</item>
+    </string-array>
+    <string-array name="hand_steps">
+        <item>Rest comfortably and point straight ahead</item><item>Move comfortably left</item>
+        <item>Move comfortably right</item><item>Point up</item><item>Point down</item>
+        <item>Top left corner</item><item>Top right corner</item>
+        <item>Bottom right corner</item><item>Bottom left corner</item>
+        <item>Return to center</item><item>Check the lower left target</item><item>Check the upper right target</item>
+        <item>Pinch the small center target</item>
+    </string-array>
+    <string-array name="eye_steps">
+        <item>Look forward with both eyes relaxed and open</item>
+        <item>Blink naturally three times, reopening between blinks</item>
+        <item>Wink your right eye five times. Keep the left open</item>
+        <item>Wink your left eye five times. Keep the right open</item>
+        <item>Close your right eye for one second and release</item>
+        <item>Close your left eye for one second and release</item>
+        <item>Look gently left and right with eyes open. Wear your usual glasses</item>
+        <item>Wink your own right eye again. Check that R rises and the cyan eye closes</item>
+        <item>Verify the right eye indicator, then save</item>
+    </string-array>
+    <string name="precision_targets">Practice edge and corner targets</string>
+    <string name="back_home">Return home</string>
+    <string name="home_summary">%1$s · Hand %2$s · Face %3$s\n%4$s · Eyes %5$s</string>
+    <string name="calibrated">calibrated</string>
+    <string name="uncalibrated">uncalibrated</string>
+    <string name="hand_profile">Custom %1$s</string>
+    <string name="default_profile">Default %1$s</string>
+    <string name="hand_help">Calibration and sensitivity · %1$s\nStart the camera and point to preview changes. Drag the region or resize with its bottom right handle. The brighter inner rectangle shows the usable span. Changes are drafts until saved.</string>
+    <string name="hand_fit">Guided calibration</string>
+    <string name="hand_instructions">Rest your elbow. Hold each position steady and tap Capture with your other hand. Use only comfortable travel. Checks use absolute positioning. A failed fit keeps the saved profile.</string>
+    <string name="capture">Capture position</string>
+    <string name="retry_last">Retry previous target</string>
+    <string name="failed_fit">Retry with a steady hand, a clear index and the indicated direction.</string>
+    <string name="fit_progress">%1$d / 13 · %2$s\nStable samples %3$d · Last target error %4$s</string>
+    <string name="fit_passed">Small target passed. Save this absolute profile or return to the editor.</string>
+    <string name="fit_failed">Missed the small target. Release and try another pinch.</string>
+    <string name="ready_save">Save fitted calibration</string>
+    <string name="save_profile">Save for this orientation</string>
+    <string name="custom_profile">Custom · restore saved</string>
+    <string name="fast_precise">Fast and Precise</string>
+    <string name="profile_io">Export and import only the current hand settings. Choose a local file. Import creates an editable draft.</string>
+    <string name="export_profile">Export draft to file</string>
+    <string name="import_profile">Import a profile</string>
+    <string name="file_fail">Could not read or write a valid AirTouch profile.</string>
+    <string name="saved_ok">Saved</string>
+    <string name="reset_one">Reset</string>
+    <string name="value_label">%1$s  ·  %2$s</string>
+    <string name="eye_begin">Start eye calibration</string>
+    <string name="eye_help">Start the camera. Use even lighting, remove glare and keep one face visible. Right and left refer to your own eyes. This exercise disables all actions. Only derived thresholds are saved on this device.</string>
+    <string name="eye_reset">Delete eye calibration</string>
+    <string name="eye_save">R matched my right eye · save</string>
+    <string name="eye_retry">Insufficient separation. Start calibration again.</string>
+    <string name="eye_progress">%1$s\n%2$d / %3$d</string>
+    <string name="overlay_eyes">Show lids and iris centers · right cyan, left yellow</string>
+    <string name="no_face">Waiting for one clear face</string>
+    <string name="face_reading">Right · open %1$.2f · wink %2$.2f\nLeft · open %3$.2f · wink %4$.2f\nYaw %5$.0f° · pitch %6$.0f° · roll %7$.0f° · %8$s\nIris X %9$+.2f · Y %10$+.2f · %11$.1f FPS · %12$.1f ms</string>
+    <string name="suitable">clear</string>
+    <string name="unsuitable">uncertain</string>
+    <string name="mode_help">Hand Only uses pinch. Hand + Wink replaces pinch with a calibrated right wink. Combined accepts either. Eye Preview disables hand inference and all actions. Selecting a mode disarms the cursor. Re-enable it on Home.</string>
+    <string name="needs_eyes">Complete Eye Calibration before enabling wink control.</string>
+    <string name="mapping_help">Right wink selects once after reopening. Other actions are optional. Double wink delays a single tap until the second wink window expires. A held closure never also taps. Use the cursor switch to resume manually.</string>
+    <string name="right_double">Two right winks · double tap</string>
+    <string name="right_long">Sustained right closure · long press</string>
+    <string name="left_back">Left wink · Back</string>
+    <string name="left_home">Sustained left closure · Home</string>
+    <string name="both_pause">Both eyes closed for two seconds · pause</string>
+    <string name="brow_resume">Raise eyebrows for half a second · resume</string>
+    <string name="use_personal">Use measured minimum duration</string>
+    <string name="wink_duration">Minimum wink ms</string>
+    <string name="long_duration">Sustained closure ms</string>
+    <string name="double_duration">Second wink window ms</string>
+    <string name="cool_duration">Cooldown ms</string>
+    <string name="mode_timing">Per-mode statistics reset when switching inputs. Face runs on CPU. Draw time ends at the first visible pointer draw. Eye Preview shows iris displacement for inspection only.</string>
+    <string name="performance_help">Hand Only skips face tracking. Combined modes share one camera and schedule face checks according to workload. Start with Balanced. Compare modes after warm-up using Diagnostics.</string>
+    <string name="input_mode_label">Active input · %1$s</string>
+    <string name="practice_only">Eye Preview is display only. Choose a hand mode to enable controls.</string>
+</resources>

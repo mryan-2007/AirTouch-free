@@ -17,6 +17,7 @@ import dev.gestureos.cursor.CursorRect
 /** Coordinates arrive in PreviewView pixels after CameraX crop, rotation, fit, and mirroring. */
 class LandmarkOverlay(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
     private var points = FloatArray(0)
+    var travel: CursorRect? = null
     var onEdit: ((CursorRect) -> Unit)? = null
     var imageBounds: CursorRect? = null
     private var drag: CursorPoint? = null
@@ -79,6 +80,10 @@ class LandmarkOverlay(context: Context, attrs: AttributeSet? = null) : View(cont
         activeRegion?.let {
             lines.style = Paint.Style.STROKE
             canvas.drawRect(it.left, it.top, it.right, it.bottom, lines)
+        }
+        travel?.let {
+            lines.color = Color.WHITE
+            canvas.drawRect(it.left,it.top,it.right,it.bottom,lines)
         }
         if (onEdit != null) activeRegion?.let { canvas.drawCircle(it.right,it.bottom,7*density,joints) }
         eyes.forEachIndexed { index, ring ->

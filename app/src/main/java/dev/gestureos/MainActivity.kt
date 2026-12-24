@@ -54,6 +54,8 @@ import dev.gestureos.service.TrackingService
 import dev.gestureos.service.TrackingStatus
 import dev.gestureos.service.TrackingStore
 import dev.gestureos.ui.CursorUiController
+import dev.gestureos.ui.ControlStudio
+import dev.gestureos.face.VisionSession
 import dev.gestureos.ui.MotionTuningDialog
 import dev.gestureos.ui.PreviewProjection
 import dev.gestureos.volume.AndroidMediaVolumeDevice
@@ -92,6 +94,7 @@ class MainActivity : ComponentActivity() {
     private var config = RecognitionConfig()
     private var volumeConfig = VolumeControlConfig()
     private lateinit var volumeController: MediaVolumeController
+    private lateinit var studio: ControlStudio
     private lateinit var cursorUi: CursorUiController
     private val volumeDevice by lazy { AndroidMediaVolumeDevice(this) }
     private var lastFrameAt = 0L
@@ -144,6 +147,7 @@ class MainActivity : ComponentActivity() {
             onTuning = { InteractionModes.clear() },
             onPartialTracking = { service?.setPartialTracking(it) },
         )
+        studio = ControlStudio(this,binding,cursorUi)
         volumeControlStream = AudioManager.STREAM_MUSIC
         wantsCamera = savedInstanceState?.getBoolean("wantsCamera") ?: false
         binding.preview.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -214,6 +218,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun selectMode(mode: InteractionMode) {
+        if (!VisionSession.plan.mode.usesHand) {
+            renderMode(InteractionModes.current)
+            binding.cameraStatus.setText(R.string.practice_only)
+            android.widget.Toast.makeText(this,R.string.practice_only,android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val requirements = ControlRequirements(
             tracking.phase == TrackingPhase.RUNNING && resumed,
             hasCameraPermission(),
@@ -415,7 +425,7 @@ class MainActivity : ComponentActivity() {
     private fun clearTracking() {
         cursorUi.resetTracking()
         volumeController.cancelHold()
-        binding.overlay.clear()
+        studio.interrupt()
         binding.gesture.setText(R.string.gesture_no_hand)
         binding.recognitionState.setText(R.string.state_no_hand)
         binding.rawGesture.text = getString(R.string.raw_gesture, gestureName(Gesture.NO_HAND))
@@ -424,7 +434,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showFrame(frame: TrackingFrame) {
-        if (!resumed || tracking.phase != TrackingPhase.RUNNING || frame.sessionGeneration != tracking.generation) return
+        if (frame.plan !== VisionSession.plan || !resumed || tracking.phase != TrackingPhase.RUNNING || frame.sessionGeneration != tracking.generation) return
         if (SystemClock.uptimeMillis() - frame.observedAtMs > 350) {
             clearTracking()
             return
@@ -440,8 +450,9 @@ class MainActivity : ComponentActivity() {
         val projection = PreviewProjection.from(frame, binding.preview)
         if (projection != null && frame.landmarks.size == 21 && frame.landmarks.all { it.isFinite() }) {
             binding.overlay.show(projection.landmarks(frame))
-        } else binding.overlay.clear()
+        } else binding.overlay.show(FloatArray(0))
         cursorUi.onFrame(frame, projection)
+        studio.frame(frame,projection)
         val recognition = frame.recognition
         volumeController.onFrame(recognition, frame.rawGesture, frame.observedAtMs, SystemClock.uptimeMillis())?.let(::showVolumeFeedback)
         if (frame.observedAtMs - lastLabels < 200 && !recognition.newlyConfirmed) return
