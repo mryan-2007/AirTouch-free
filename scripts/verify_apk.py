@@ -22,8 +22,8 @@ def require(condition, message):
 def check_manifest(xml):
     manifest = ET.fromstring(xml)
     require(manifest.get("package") == PACKAGE, "Unexpected application ID")
-    require(manifest.get(ANDROID + "versionName") == "0.3.0", "Unexpected version name")
-    require(manifest.get(ANDROID + "versionCode") == "15", "Unexpected version code")
+    require(manifest.get(ANDROID + "versionName") == "0.4.0", "Unexpected version name")
+    require(manifest.get(ANDROID + "versionCode") == "16", "Unexpected version code")
     required = {"android.permission." + name for name in (
         "CAMERA", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CAMERA",
         "POST_NOTIFICATIONS", "MODIFY_AUDIO_SETTINGS",
