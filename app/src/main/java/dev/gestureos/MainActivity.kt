@@ -2,6 +2,11 @@ package dev.gestureos
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.widget.Button
+import android.view.View
+import dev.gestureos.service.SessionStats
 import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Intent
@@ -49,6 +54,8 @@ import dev.gestureos.service.TrackingService
 import dev.gestureos.service.TrackingStatus
 import dev.gestureos.service.TrackingStore
 import dev.gestureos.ui.CursorUiController
+import dev.gestureos.ui.ControlStudio
+import dev.gestureos.face.VisionSession
 import dev.gestureos.ui.MotionTuningDialog
 import dev.gestureos.ui.PreviewProjection
 import dev.gestureos.volume.AndroidMediaVolumeDevice
@@ -87,9 +94,11 @@ class MainActivity : ComponentActivity() {
     private var config = RecognitionConfig()
     private var volumeConfig = VolumeControlConfig()
     private lateinit var volumeController: MediaVolumeController
+    private lateinit var studio: ControlStudio
     private lateinit var cursorUi: CursorUiController
     private val volumeDevice by lazy { AndroidMediaVolumeDevice(this) }
     private var lastFrameAt = 0L
+    private var lastLabels = 0L
     private val handler = Handler(Looper.getMainLooper())
     private val preferences by lazy { getSharedPreferences("recognition", MODE_PRIVATE) }
     private val volumeRefresh = object : Runnable {
@@ -119,7 +128,7 @@ class MainActivity : ComponentActivity() {
                 clearTracking()
                 binding.cameraStatus.setText(R.string.tracking_stalled)
             }
-            handler.postDelayed(this, 100)
+            handler.postDelayed(this, 50)
         }
     }
 
@@ -136,7 +145,9 @@ class MainActivity : ComponentActivity() {
                 else InteractionModes.clearIf(InteractionMode.IN_APP_CURSOR)
             },
             onTuning = { InteractionModes.clear() },
+            onPartialTracking = { service?.setPartialTracking(it) },
         )
+        studio = ControlStudio(this,binding,cursorUi)
         volumeControlStream = AudioManager.STREAM_MUSIC
         wantsCamera = savedInstanceState?.getBoolean("wantsCamera") ?: false
         binding.preview.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -170,6 +181,18 @@ class MainActivity : ComponentActivity() {
         binding.appSettings.setOnClickListener {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
         }
+        binding.showMetrics.setOnCheckedChangeListener { _, show ->
+            binding.metricsPanel.visibility = if (show) View.VISIBLE else View.GONE
+            if (show) binding.metrics.text = SessionStats.summary()
+        }
+        binding.resetMetrics.setOnClickListener {
+            SessionStats.reset()
+            binding.metrics.text = SessionStats.summary()
+        }
+        binding.copyMetrics.setOnClickListener {
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(
+                ClipData.newPlainText(getString(R.string.metrics_title), SessionStats.summary(numeric = true)))
+        }
         binding.tune.setOnClickListener { showTuning() }
         binding.volumeEnabled.isChecked = false
         binding.volumeEnabled.isEnabled = false
@@ -195,6 +218,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun selectMode(mode: InteractionMode) {
+        if (!VisionSession.plan.mode.usesHand) {
+            renderMode(InteractionModes.current)
+            binding.cameraStatus.setText(R.string.practice_only)
+            android.widget.Toast.makeText(this,R.string.practice_only,android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         val requirements = ControlRequirements(
             tracking.phase == TrackingPhase.RUNNING && resumed,
             hasCameraPermission(),
@@ -396,7 +425,7 @@ class MainActivity : ComponentActivity() {
     private fun clearTracking() {
         cursorUi.resetTracking()
         volumeController.cancelHold()
-        binding.overlay.clear()
+        studio.interrupt()
         binding.gesture.setText(R.string.gesture_no_hand)
         binding.recognitionState.setText(R.string.state_no_hand)
         binding.rawGesture.text = getString(R.string.raw_gesture, gestureName(Gesture.NO_HAND))
@@ -405,7 +434,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun showFrame(frame: TrackingFrame) {
-        if (!resumed || tracking.phase != TrackingPhase.RUNNING || frame.sessionGeneration != tracking.generation) return
+        if (frame.plan !== VisionSession.plan || !resumed || tracking.phase != TrackingPhase.RUNNING || frame.sessionGeneration != tracking.generation) return
         if (SystemClock.uptimeMillis() - frame.observedAtMs > 350) {
             clearTracking()
             return
@@ -418,13 +447,18 @@ class MainActivity : ComponentActivity() {
             frameOrientation = frame.orientationGeneration
         }
         lastFrameAt = frame.observedAtMs
-        binding.cameraStatus.setText(R.string.camera_live)
         val projection = PreviewProjection.from(frame, binding.preview)
         if (projection != null && frame.landmarks.size == 21 && frame.landmarks.all { it.isFinite() }) {
             binding.overlay.show(projection.landmarks(frame))
-        } else binding.overlay.clear()
+        } else binding.overlay.show(FloatArray(0))
         cursorUi.onFrame(frame, projection)
+        studio.frame(frame,projection)
         val recognition = frame.recognition
+        volumeController.onFrame(recognition, frame.rawGesture, frame.observedAtMs, SystemClock.uptimeMillis())?.let(::showVolumeFeedback)
+        if (frame.observedAtMs - lastLabels < 200 && !recognition.newlyConfirmed) return
+        lastLabels = frame.observedAtMs
+        if (binding.showMetrics.isChecked) binding.metrics.text = SessionStats.summary()
+        binding.cameraStatus.setText(if (frame.comparing) R.string.gpu_trial else R.string.camera_live)
         binding.gesture.text = gestureName(recognition.gesture)
         binding.recognitionState.text = when (recognition.state) {
             RecognitionState.NO_HAND -> getString(R.string.state_no_hand)
@@ -437,10 +471,7 @@ class MainActivity : ComponentActivity() {
         binding.rawGesture.text = getString(R.string.raw_gesture, gestureName(frame.rawGesture))
         binding.diagnostics.text = getString(R.string.diagnostics, frame.processedFps, frame.inferenceMs,
             frame.pipelineMs, frame.width, frame.height, if (frame.landmarks.isEmpty()) 0 else 1,
-            config.maxFps, frame.throttleSkips, config.holdMs, config.cooldownMs, config.smoothingAlpha)
-        if (resumed && tracking.active) {
-            volumeController.onFrame(recognition, frame.rawGesture, frame.observedAtMs, SystemClock.uptimeMillis())?.let(::showVolumeFeedback)
-        }
+            config.maxFps, frame.throttleSkips, config.holdMs, config.cooldownMs, config.smoothingAlpha, frame.delegate)
     }
 
     private fun disarmVolume() {
@@ -511,6 +542,7 @@ class MainActivity : ComponentActivity() {
             putLong("cooldownMs", config.cooldownMs)
             putFloat("alpha", config.smoothingAlpha)
             putInt("fps", config.maxFps)
+            putBoolean("compareGpu", config.compareGpu)
             putFloat("angle", config.extendedAngle)
             putBoolean("volumeRepeat", volumeConfig.repeatEnabled)
             putLong("volumeDelayMs", volumeConfig.repeatDelayMs)
@@ -544,10 +576,26 @@ class MainActivity : ComponentActivity() {
             content.addView(input)
             return input
         }
+        val profiles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(profiles)
+        val fps = field(R.string.fps_label, config.maxFps.toString())
+        fun profile(title: Int, cap: Int) {
+            profiles.addView(Button(this).apply {
+                setText(title)
+                setOnClickListener { fps.setText(java.text.NumberFormat.getIntegerInstance(java.util.Locale.ROOT).format(cap)) }
+            })
+        }
+        profile(R.string.battery, 12)
+        profile(R.string.balanced_profile, 24)
+        profile(R.string.performance, 30)
+        val gpu = CheckBox(this).apply {
+            setText(R.string.compare_gpu)
+            isChecked = config.compareGpu
+        }
+        content.addView(gpu)
         val hold = field(R.string.hold_label, config.holdMs.toString())
         val cooldown = field(R.string.cooldown_label, config.cooldownMs.toString())
         val alpha = field(R.string.smoothing_label, config.smoothingAlpha.toString())
-        val fps = field(R.string.fps_label, config.maxFps.toString())
         val angle = field(R.string.angle_label, config.extendedAngle.toString())
         content.addView(TextView(this).apply { setText(R.string.volume_tuning) })
         val repeatEnabled = CheckBox(this).apply {
@@ -567,7 +615,7 @@ class MainActivity : ComponentActivity() {
                 val updated = runCatching {
                     val recognition = config.copy(holdMs = hold.text.toString().toLong(), cooldownMs = cooldown.text.toString().toLong(),
                         smoothingAlpha = alpha.text.toString().replace(',', '.').toFloat(), maxFps = fps.text.toString().toInt(),
-                        extendedAngle = angle.text.toString().replace(',', '.').toFloat())
+                        compareGpu = gpu.isChecked, extendedAngle = angle.text.toString().replace(',', '.').toFloat())
                     val volume = volumeConfig.copy(repeatEnabled = repeatEnabled.isChecked,
                         repeatDelayMs = repeatDelay.text.toString().toLong(), repeatIntervalMs = repeatInterval.text.toString().toLong())
                     recognition to volume

@@ -61,6 +61,8 @@ class TrackingService : Service(), LifecycleOwner, DisplayManager.DisplayListene
             session?.attachPreview(null)
         }
 
+        fun setPartialTracking(enabled: Boolean) { session?.usePatches = enabled }
+
         fun setBackground(enabled: Boolean) {
             if (!TrackingStore.uiVisible || !policy.status.active) return
             policy.start(true, cameraGranted(), enabled)
@@ -131,6 +133,7 @@ class TrackingService : Service(), LifecycleOwner, DisplayManager.DisplayListene
         val generation = policy.status.generation
         lastFrameAt = SystemClock.uptimeMillis()
         lastReportAt = 0
+        SessionStats.reset(newCamera = true)
         frames = 0
         handFrames = 0
         TrackingStore.clearFrame()
@@ -151,6 +154,7 @@ class TrackingService : Service(), LifecycleOwner, DisplayManager.DisplayListene
         lastFrameAt = SystemClock.uptimeMillis()
         frames++
         if (frame.landmarks.isNotEmpty()) handFrames++
+        SessionStats.frame(frame)
         TrackingStore.publishFrame(frame)
         if (lastFrameAt - lastReportAt >= 10_000) {
             lastReportAt = lastFrameAt

@@ -1,7 +1,9 @@
 package dev.gestureos.accessibility
 
+import dev.gestureos.face.Decision
 import dev.gestureos.cursor.CursorConfig
 import dev.gestureos.cursor.CursorPoint
+import dev.gestureos.cursor.PointerSample
 import dev.gestureos.cursor.CursorPose
 import dev.gestureos.cursor.CursorResult
 import dev.gestureos.cursor.CursorState
@@ -70,6 +72,47 @@ class SystemInteractionEngine(private val config: CursorConfig, motionConfig: Mo
         previousPose = MotionPose.NONE
         previousWrist = null
         latest = SystemInteractionUpdate(cursor = CursorResult(if (lost) CursorState.TRACKING_LOST else CursorState.IDLE))
+    }
+
+    /** Uncertain observations never enter the action machines. A fist may only clear the neutral latch. */
+    fun observe(frame: FrameAlignment, input: PointerSample, palm: CursorPoint?, at: Long, now: Long,
+                transportBusy: Boolean, decision: Decision = Decision()): SystemInteractionUpdate {
+        if (!decision.allowed) return interrupt()
+        if (!input.actionable) {
+            if (input.motion != MotionPose.NEUTRAL || !input.pose.tracked) return interrupt()
+            return update(frame, input.pose.copy(pointing = false, pinchEligible = false), aim,
+                MotionPose.NEUTRAL, null, at, now, transportBusy)
+        }
+        val lock = decision.lock
+        if (lock != null) {
+            if (!enabled || frame != alignment || at < enabledAt || now-at !in 0..200 ||
+                lastFrameAt?.let { at <= it || at-it > config.maxFrameAgeMs } == true ||
+                input.motion != MotionPose.NONE || !input.pose.pointing ||
+                (input.pose.pinchRatio ?: 0f) < config.pinchRelease || !lock.finite() ||
+                lock != lock.clamped() || transportBusy || pending != null) return interrupt()
+            lastFrameAt = at
+            cursor.suspendInteraction()
+            motion.reset()
+            aim = lock
+            val request = decision.action?.let { reserve(it,lock,now) }
+            latest = SystemInteractionUpdate(decision.visual(CursorResult()), request = request)
+            return latest
+        }
+        val pose = if (decision.pinch) input.pose else input.pose.copy(pinchEligible = false)
+        val result = update(frame, pose, input.point, input.motion, palm, at, now, transportBusy)
+        if (!decision.pinch && input.motion == MotionPose.NONE && input.pose.pointing &&
+            result.cursor.state == CursorState.IDLE && !transportBusy) {
+            aim = input.point ?: aim
+            latest = result.copy(cursor = CursorResult(CursorState.POINTING, aim))
+            return latest
+        }
+        return result
+    }
+
+    /** Cancel all interaction immediately while the presentation layer holds the last aim. */
+    fun interrupt(): SystemInteractionUpdate {
+        invalidate(lost = true)
+        return latest
     }
 
     fun expire(nowMs: Long): SystemInteractionUpdate {

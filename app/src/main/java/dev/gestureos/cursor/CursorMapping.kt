@@ -36,16 +36,33 @@ data class CursorTransform(val a: Float, val b: Float, val tx: Float, val c: Flo
     }
 }
 
+/** For gains above one, the reachable screen fits inside the calibrated region. */
+val CursorConfig.activeRegion: CursorRect
+    get() {
+        val dx = 0.5f * region.width * (1f - (1f - 2f * edgeInset) / maxOf(1f, sensitivity))
+        val dy = 0.5f * region.height * (1f - (1f - 2f * edgeInset) / maxOf(1f, verticalSensitivity))
+        return CursorRect(region.left + dx, region.top + dy, region.right - dx, region.bottom - dy)
+    }
+
 /** Maps upright, cropped image pixels through CameraX into a normalized interactive area. */
 class CursorMapper(private val config: CursorConfig) {
+    // Move the neutral point while preserving both ends. The cubic is monotonic for 0 < k <= 1.
+    private fun axis(value: Float, gain: Float, offset: Float): Float {
+        val center = 0.5f - offset
+        val v = value.coerceIn(0f, 1f)
+        val u = if (v < center) (v - center) / center else (v - center) / (1f - center)
+        val k = minOf(1f, gain) * config.precisionGain
+        return 0.5f + 0.5f * u * (k + (1f - k) * u * u)
+    }
+
     fun map(imagePoint: CursorPoint, transform: CursorTransform, visibleBounds: CursorRect): CursorPoint? {
         if (!imagePoint.finite()) return null
         val point = transform.map(imagePoint)
         if (!point.finite()) return null
-        val active = visibleBounds.region(config.region)
+        val active = visibleBounds.region(config.activeRegion)
         return CursorPoint(
-            ((point.x - active.left) / active.width - 0.5f) * config.sensitivity + 0.5f,
-            ((point.y - active.top) / active.height - 0.5f) * config.sensitivity + 0.5f,
+            axis((point.x - active.left) / active.width, config.sensitivity, config.offsetX),
+            axis((point.y - active.top) / active.height, config.verticalSensitivity, config.offsetY),
         ).clamped()
     }
 }

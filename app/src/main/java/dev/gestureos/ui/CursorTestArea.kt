@@ -19,6 +19,7 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
     private val density = resources.displayMetrics.density
     private val inset = 14f * density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val draw = PointerDraw(this)
     private var cursor = CursorResult()
     private var pendingFrameAt: Long? = null
     private var selections = 0
@@ -42,13 +43,34 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
         }
     }
 
+    private val edgeTargets = listOf(CursorPoint(0f,0f),CursorPoint(0.5f,0f),CursorPoint(1f,0f),
+        CursorPoint(1f,0.5f),CursorPoint(1f,1f),CursorPoint(0.5f,1f),CursorPoint(0f,1f),CursorPoint(0f,0.5f))
+    var precision = false
+        set(value) { field = value; updateTargets() }
+    var guide: CursorPoint? = null
+        set(value) { field = value; updateTargets() }
+    var eyePreview = false
+        set(value) { if (field != value) { field = value; updateTargets() } }
+    var irisMotion: CursorPoint? = null
+        set(value) { field = value; invalidate() }
+    private fun updateTargets() {
+        targets.forEach { it.visibility = if (eyePreview || precision || guide != null) INVISIBLE else VISIBLE }
+        invalidate()
+    }
+
     fun show(result: CursorResult, frameAtMs: Long? = null) {
         cursor = result
         pendingFrameAt = if (result.position != null) frameAtMs else null
-        postInvalidateOnAnimation()
+        draw.submit(result.position, pendingFrameAt, result.state == CursorState.POINTING)
     }
 
     fun select(point: CursorPoint): Boolean {
+        if (precision) {
+            val hit = edgeTargets.indexOfFirst { it.distance(point) <= 0.065f }
+            if (hit < 0) return false
+            onSelection?.invoke(hit + 1,++selections)
+            return true
+        }
         val index = CursorTargets.hitTest(point) ?: return false
         return targets[index].performClick()
     }
@@ -79,7 +101,36 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
-        val position = cursor.position ?: return
+        if (eyePreview) {
+            val cx = width / 2f
+            val cy = height / 2f
+            paint.style = Paint.Style.FILL
+            paint.strokeWidth = density
+            paint.color = Color.GRAY
+            canvas.drawLine(inset,cy,width-inset,cy,paint)
+            canvas.drawLine(cx,inset,cx,height-inset,paint)
+            paint.textSize = 12*density
+            paint.color = Color.WHITE
+            canvas.drawText(context.getString(R.string.iris_view),inset,1.4f*inset,paint)
+            irisMotion?.let {
+                paint.color = Color.CYAN
+                canvas.drawCircle(cx - (cx-inset)*(it.x*4).coerceIn(-1f,1f),
+                    cy + (cy-inset)*(it.y*6).coerceIn(-1f,1f),5*density,paint)
+            }
+            return
+        }
+        val dots = guide?.let { listOf(it) } ?: if (precision) edgeTargets else emptyList()
+        for (dot in dots) {
+            val x = inset + dot.x * (width - 2*inset)
+            val y = inset + dot.y * (height - 2*inset)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.CYAN
+            canvas.drawCircle(x,y,7*density,paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2*density
+            canvas.drawCircle(x,y,11*density,paint)
+        }
+        val position = draw.next() ?: return
         val x = inset + position.x * (width - 2 * inset).coerceAtLeast(1f)
         val y = inset + position.y * (height - 2 * inset).coerceAtLeast(1f)
         val radius = 10f * density

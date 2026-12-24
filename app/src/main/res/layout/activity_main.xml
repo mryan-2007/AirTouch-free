@@ -2,25 +2,17 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:padding="16dp">
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="@string/app_name" android:textSize="28sp" android:textStyle="bold" android:textColor="#F1F7F6" />
-    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="@string/subtitle" android:textSize="12sp" android:textColor="#75E4BD" android:layout_marginBottom="8dp" />
-    <Switch android:id="@+id/backgroundTracking" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:minHeight="48dp" android:saveEnabled="false"
-        android:text="@string/background_enable" android:textColor="#F1F7F6" />
-    <TextView android:id="@+id/backgroundStatus" android:layout_width="match_parent"
-        android:layout_height="wrap_content" android:text="@string/background_help"
-        android:textColor="#B4C5CF" android:textSize="12sp" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" style="?android:attr/buttonBarStyle">
         <Button android:id="@+id/toggleCamera" style="?android:attr/buttonBarButtonStyle" android:layout_width="0dp" android:layout_height="wrap_content"
             android:layout_weight="1" android:text="@string/start" />
-        <Button android:id="@+id/tune" style="?android:attr/buttonBarButtonStyle" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:text="@string/settings" />
-        <Button android:id="@+id/appSettings" style="?android:attr/buttonBarButtonStyle" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:text="@string/app_settings" />
+        <Button android:id="@+id/menu" style="?android:attr/buttonBarButtonStyle" android:layout_width="0dp"
+            android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/sections" />
     </LinearLayout>
+            <TextView android:id="@+id/cameraStatus" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:text="@string/camera_off" android:textColor="#B4C5CF" android:textSize="13sp" />
+    <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="13sp" android:textColor="#75E4BD" android:minLines="2" android:maxLines="2" android:layout_marginBottom="4dp" />
     <GridLayout android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:columnCount="2" android:rowCount="1">
     <FrameLayout android:layout_width="0dp" android:layout_height="match_parent"
@@ -36,7 +28,12 @@
         android:layout_marginStart="8dp" android:background="#0C1920" />
     </GridLayout>
     <!-- Stable preview bounds: changing feedback text must not resize the camera viewport. -->
-    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+    <ScrollView android:id="@+id/studioScroll" android:visibility="gone" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:id="@+id/studio" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="6dp" />
+    </ScrollView>
+    <ScrollView android:id="@+id/homeScroll" android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:fillViewport="true">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="vertical" android:paddingTop="8dp">
@@ -73,8 +70,25 @@
                 android:accessibilityLiveRegion="polite" />
             <TextView android:id="@+id/cursorLatency" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="@string/cursor_latency_idle" android:textColor="#B4C5CF" android:textSize="12sp" />
-            <TextView android:id="@+id/cameraStatus" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:text="@string/camera_off" android:textColor="#B4C5CF" android:textSize="13sp" />
+            <CheckBox android:id="@+id/precisionTargets" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:minHeight="48dp" android:text="@string/precision_targets" android:saveEnabled="false" />
+    <Switch android:id="@+id/backgroundTracking" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:minHeight="48dp" android:saveEnabled="false"
+        android:text="@string/background_enable" android:textColor="#F1F7F6" />
+    <TextView android:id="@+id/backgroundStatus" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="@string/background_help"
+        android:textColor="#B4C5CF" android:textSize="12sp" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <Button android:id="@+id/tune" style="?android:attr/buttonBarButtonStyle" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:text="@string/settings" />
+        <Button android:id="@+id/appSettings" style="?android:attr/buttonBarButtonStyle" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:text="@string/app_settings" />
+            </LinearLayout>
+            <CheckBox android:id="@+id/showMetrics" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:saveEnabled="false"
+                android:text="@string/metrics_title" />
+            <LinearLayout android:id="@+id/metricsPanel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
             <TextView android:id="@+id/gesture" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="@string/gesture_no_hand" android:textColor="#75E4BD" android:textSize="30sp" android:textStyle="bold" />
             <TextView android:id="@+id/recognitionState" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -86,6 +100,15 @@
             <TextView android:id="@+id/diagnostics" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="@string/diagnostics_idle" android:textColor="#B4C5CF" android:textSize="12sp"
                 android:fontFamily="monospace" android:layout_marginTop="4dp" />
+                <TextView android:id="@+id/metrics" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" android:fontFamily="monospace" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/metrics_help" android:textSize="12sp" />
+                <Button android:id="@+id/resetMetrics" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="@string/metrics_reset" />
+                <Button android:id="@+id/copyMetrics" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="@string/metrics_copy" />
+            </LinearLayout>
             <Switch android:id="@+id/volumeEnabled" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="48dp"
                 android:text="@string/volume_enable" android:textColor="#F1F7F6"
@@ -97,6 +120,10 @@
             <TextView android:id="@+id/volumeAction" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="@string/volume_disabled" android:textColor="#B4C5CF" android:textSize="12sp"
                 android:accessibilityLiveRegion="polite" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/app_name" android:textSize="28sp" android:textStyle="bold" android:textColor="#F1F7F6" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/subtitle" android:textSize="12sp" android:textColor="#75E4BD" android:layout_marginBottom="8dp" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="@string/instructions" android:textColor="#F1F7F6" android:textSize="13sp" />
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
