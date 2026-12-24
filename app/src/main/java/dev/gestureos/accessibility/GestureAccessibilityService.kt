@@ -183,7 +183,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
                 gravity = Gravity.TOP or Gravity.START
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 setFitInsetsTypes(0)
-                title = "GestureOS virtual cursor"
+                title = getString(R.string.cursor_window_title)
             }
             windows.addView(view, params)
             overlayAdded = true
