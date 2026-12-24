@@ -92,6 +92,24 @@ class PointerTrackerTest {
         assertEquals(MotionPose.SCROLL, sample.motion)
     }
 
+    @Test fun deliberateLowRateIsDifferentFromAnExplicitMiss() {
+        val tracker = PointerTracker(cfg, dev.gestureos.recognition.RecognitionConfig(maxFps = 5))
+        tracker.frame(0)
+        assertTrue(tracker.expire(180).actionable)
+        assertTrue(tracker.frame(200).actionable)
+        assertFalse(tracker.frame(400, emptyList()).actionable)
+    }
+
+    @Test fun stretchedThumbCannotFakeAPinch() {
+        val tracker = PointerTracker(cfg)
+        tracker.frame(0)
+        val invalid = pointing.toMutableList()
+        invalid[3] = Point3(0.96f, 0.91f)
+        invalid[4] = invalid[8].copy(x = 0.36f)
+        assertEquals(Reason.GEOMETRY, tracker.frame(40, invalid).reason)
+        assertFalse(tracker.sample.actionable)
+    }
+
     @Test fun outlierAndOldInputCannotTriggerAnAction() {
         val tracker = PointerTracker(cfg)
         val aim = tracker.frame(30).point
@@ -111,6 +129,20 @@ class PointerTrackerTest {
         val closed = pose.copy(pointing = false, pinchRatio = 0.15f)
         val results = (320L..960 step 40).map { click.update(closed, aim.copy(x = 0.4f), it, it) }
         assertEquals(aim, results.single { it.clicked }.position)
+    }
+
+    @Test fun lowGainPreservesEdgesAndHighGainMatchesThePreviewGuide() {
+        val bounds = CursorRect(0f, 0f, 1f, 1f)
+        val transform = CursorTransform(1f, 0f, 0f, 0f, 1f, 0f)
+        for (c in listOf(cfg.copy(sensitivity = 0.5f, verticalSensitivity = 0.7f),
+            cfg.copy(sensitivity = 2.4f, verticalSensitivity = 1.4f))) {
+            val guide = c.activeRegion
+            val mapper = CursorMapper(c)
+            val start = mapper.map(CursorPoint(guide.left, guide.top), transform, bounds)!!
+            val end = mapper.map(CursorPoint(guide.right, guide.bottom), transform, bounds)!!
+            assertTrue(start.distance(CursorPoint(0f, 0f)) < 0.0001f)
+            assertTrue(end.distance(CursorPoint(1f, 1f)) < 0.0001f)
+        }
     }
 
     @Test fun slowTravelAndVariableRateAreContinuous() {

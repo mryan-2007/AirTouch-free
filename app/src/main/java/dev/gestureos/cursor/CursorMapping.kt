@@ -36,16 +36,31 @@ data class CursorTransform(val a: Float, val b: Float, val tx: Float, val c: Flo
     }
 }
 
+/** For gains above one, the reachable screen fits inside the calibrated region. */
+val CursorConfig.activeRegion: CursorRect
+    get() {
+        val dx = 0.5f * region.width * (1f - 1f / maxOf(1f, sensitivity))
+        val dy = 0.5f * region.height * (1f - 1f / maxOf(1f, verticalSensitivity))
+        return CursorRect(region.left + dx, region.top + dy, region.right - dx, region.bottom - dy)
+    }
+
 /** Maps upright, cropped image pixels through CameraX into a normalized interactive area. */
 class CursorMapper(private val config: CursorConfig) {
+    // Below unit gain, keep precision at the center and recover travel smoothly at the edges.
+    private fun axis(value: Float, gain: Float): Float {
+        val offset = value - 0.5f
+        val edge = if (gain < 1f) (1f - gain) * 4f * offset * offset else 0f
+        return 0.5f + offset * (gain + edge)
+    }
+
     fun map(imagePoint: CursorPoint, transform: CursorTransform, visibleBounds: CursorRect): CursorPoint? {
         if (!imagePoint.finite()) return null
         val point = transform.map(imagePoint)
         if (!point.finite()) return null
         val active = visibleBounds.region(config.region)
         return CursorPoint(
-            ((point.x - active.left) / active.width - 0.5f) * config.sensitivity + 0.5f,
-            ((point.y - active.top) / active.height - 0.5f) * config.verticalSensitivity + 0.5f,
+            axis((point.x - active.left) / active.width, config.sensitivity),
+            axis((point.y - active.top) / active.height, config.verticalSensitivity),
         ).clamped()
     }
 }

@@ -6,6 +6,12 @@ import android.os.SystemClock
 import android.text.InputType
 import android.util.Log
 import android.widget.EditText
+import android.widget.SeekBar
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.roundToInt
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -13,6 +19,7 @@ import androidx.camera.view.TransformExperimental
 import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
+import dev.gestureos.cursor.activeRegion
 import dev.gestureos.cursor.Pointing
 import dev.gestureos.cursor.Movement
 import dev.gestureos.cursor.PointerTracker
@@ -131,7 +138,8 @@ class CursorUiController(
         } else machine.suspendInteraction()
         val result = input.visual(click)
         SessionStats.pointer(input, SystemClock.elapsedRealtimeNanos() - start)
-        binding.overlay.setActiveRegion(projection?.visibleBounds?.region(config.region))
+        binding.overlay.setActiveRegion(if (config.movement == Movement.ABSOLUTE)
+            projection?.visibleBounds?.region(config.activeRegion) else null)
         render(result, frame.observedAtMs)
         if (result.clicked && result.position != null) {
             if (!binding.cursorArea.select(result.position)) {
@@ -185,23 +193,34 @@ class CursorUiController(
         val relaxed = toggle(R.string.cursor_relaxed, config.pointing == Pointing.RELAXED)
         val partial = toggle(R.string.cursor_partial, config.partialTracking)
         var group = content
-        fun field(label: Int, value: String): EditText {
+        // Numeric keyboard input uses ASCII digits. Accept either decimal separator on paste.
+        val numbers = NumberFormat.getNumberInstance(Locale.ROOT).apply {
+            isGroupingUsed = false
+            maximumFractionDigits = 6
+        }
+        fun field(label: Int, value: Number): EditText {
             val input = EditText(activity).apply {
                 id = android.view.View.generateViewId()
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
-                setSingleLine(); setText(value); contentDescription = activity.getString(label)
+                setSingleLine(); setText(numbers.format(value)); contentDescription = activity.getString(label)
             }
             group.addView(TextView(activity).apply { setText(label); labelFor = input.id })
             group.addView(input)
             return input
         }
-        val sensitivity = field(R.string.cursor_sensitivity_label, config.sensitivity.toString())
-        val vertical = field(R.string.cursor_vertical, config.verticalSensitivity.toString())
-        val acceleration = field(R.string.cursor_acceleration, config.acceleration.toString())
-        val smoothing = field(R.string.cursor_smoothing_label, (1f / config.minCutoff).toString())
-        val persistence = field(R.string.cursor_persistence, config.persistenceMs.toString())
-        val entry = field(R.string.cursor_entry_label, config.pinchEntry.toString())
-        val deadZone = field(R.string.cursor_dead_zone_label, config.deadZone.toString())
+        val sensitivity = field(R.string.cursor_sensitivity_label, config.sensitivity)
+        val vertical = field(R.string.cursor_vertical, config.verticalSensitivity)
+        val acceleration = field(R.string.cursor_acceleration, config.acceleration)
+        val smoothing = SeekBar(activity).apply {
+            id = View.generateViewId()
+            max = 100
+            contentDescription = activity.getString(R.string.cursor_smoothing_label)
+        }
+        group.addView(TextView(activity).apply { setText(R.string.cursor_smoothing_label); labelFor = smoothing.id })
+        group.addView(smoothing)
+        val persistence = field(R.string.cursor_persistence, config.persistenceMs)
+        val entry = field(R.string.cursor_entry_label, config.pinchEntry)
+        val deadZone = field(R.string.cursor_dead_zone_label, config.deadZone)
         val advanced = toggle(R.string.advanced, false)
         group = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -209,38 +228,55 @@ class CursorUiController(
             content.addView(this)
         }
         advanced.setOnCheckedChangeListener { _, checked -> group.visibility = if (checked) View.VISIBLE else View.GONE }
-        val beta = field(R.string.cursor_beta, config.beta.toString())
-        val derivative = field(R.string.cursor_derivative, config.derivativeCutoff.toString())
-        val grace = field(R.string.cursor_grace, config.graceMs.toString())
+        val minimum = field(R.string.cursor_minimum, config.minCutoff)
+        fun showCutoff(hz: Float) {
+            smoothing.progress = (100 * ln(15f / hz) / ln(75f)).roundToInt()
+        }
+        showCutoff(config.minCutoff)
+        smoothing.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) minimum.setText(numbers.format(15.0 / 75.0.pow(progress / 100.0)))
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+        minimum.setOnFocusChangeListener { _, focused ->
+            if (!focused) minimum.text.toString().replace(',', '.').toFloatOrNull()
+                ?.takeIf { it in 0.2f..15f }?.let(::showCutoff)
+        }
+        val beta = field(R.string.cursor_beta, config.beta)
+        val derivative = field(R.string.cursor_derivative, config.derivativeCutoff)
+        val grace = field(R.string.cursor_grace, config.graceMs)
         fun preset(label: Int, c: CursorConfig) {
             presets.addView(Button(activity).apply {
                 setText(label)
                 isAllCaps = false
                 textSize = 12f
                 setOnClickListener {
-                    sensitivity.setText(c.sensitivity.toString())
-                    vertical.setText(c.verticalSensitivity.toString())
-                    acceleration.setText(c.acceleration.toString())
-                    smoothing.setText((1f / c.minCutoff).toString())
-                    beta.setText(c.beta.toString())
-                    derivative.setText(c.derivativeCutoff.toString())
-                    deadZone.setText(c.deadZone.toString())
+                    sensitivity.setText(numbers.format(c.sensitivity))
+                    vertical.setText(numbers.format(c.verticalSensitivity))
+                    acceleration.setText(numbers.format(c.acceleration))
+                    minimum.setText(numbers.format(c.minCutoff))
+                    showCutoff(c.minCutoff)
+                    beta.setText(numbers.format(c.beta))
+                    derivative.setText(numbers.format(c.derivativeCutoff))
+                    deadZone.setText(numbers.format(c.deadZone))
                 }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         preset(R.string.precision, CursorSettings.precision)
         preset(R.string.balanced, CursorSettings.balanced)
         preset(R.string.fast, CursorSettings.fast)
-        val left = field(R.string.cursor_left_label, config.region.left.toString())
-        val top = field(R.string.cursor_top_label, config.region.top.toString())
-        val right = field(R.string.cursor_right_label, config.region.right.toString())
-        val bottom = field(R.string.cursor_bottom_label, config.region.bottom.toString())
-        val release = field(R.string.cursor_release_label, config.pinchRelease.toString())
-        val arm = field(R.string.cursor_arm_label, config.pointArmMs.toString())
-        val debounce = field(R.string.cursor_debounce_label, config.pinchDebounceMs.toString())
-        val confirm = field(R.string.cursor_confirm_label, config.pinchConfirmMs.toString())
-        val releaseMs = field(R.string.cursor_release_ms_label, config.releaseMs.toString())
-        val cooldown = field(R.string.cursor_cooldown_label, config.clickCooldownMs.toString())
+        val left = field(R.string.cursor_left_label, config.region.left)
+        val top = field(R.string.cursor_top_label, config.region.top)
+        val right = field(R.string.cursor_right_label, config.region.right)
+        val bottom = field(R.string.cursor_bottom_label, config.region.bottom)
+        val release = field(R.string.cursor_release_label, config.pinchRelease)
+        val arm = field(R.string.cursor_arm_label, config.pointArmMs)
+        val debounce = field(R.string.cursor_debounce_label, config.pinchDebounceMs)
+        val confirm = field(R.string.cursor_confirm_label, config.pinchConfirmMs)
+        val releaseMs = field(R.string.cursor_release_ms_label, config.releaseMs)
+        val cooldown = field(R.string.cursor_cooldown_label, config.clickCooldownMs)
         val dialog = AlertDialog.Builder(activity).setTitle(R.string.cursor_tune)
             .setView(ScrollView(activity).apply { addView(content) })
             .setNegativeButton(android.R.string.cancel, null)
@@ -254,11 +290,12 @@ class CursorUiController(
                         movement = if (relative.isChecked) Movement.RELATIVE else Movement.ABSOLUTE,
                         pointing = if (relaxed.isChecked) Pointing.RELAXED else Pointing.STRICT,
                         partialTracking = partial.isChecked, acceleration = acceleration.number(),
-                        minCutoff = 1f / smoothing.number(), beta = beta.number(), derivativeCutoff = derivative.number(),
+                        minCutoff = minimum.number(), beta = beta.number(), derivativeCutoff = derivative.number(),
                         persistenceMs = persistence.text.toString().toLong(), graceMs = grace.text.toString().toLong(),
                         deadZone = deadZone.number(),
                         region = CursorRect(left.number(), top.number(), right.number(), bottom.number()),
-                        pinchEntry = entry.number(), pinchRelease = release.number(),
+                        pinchEntry = entry.number(), pinchRelease = if (release.number() == config.pinchRelease)
+                            maxOf(release.number(), entry.number() + 0.1f) else release.number(),
                         pointArmMs = arm.text.toString().toLong(), pinchDebounceMs = debounce.text.toString().toLong(),
                         pinchConfirmMs = confirm.text.toString().toLong(), releaseMs = releaseMs.text.toString().toLong(),
                         clickCooldownMs = cooldown.text.toString().toLong())
