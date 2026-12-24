@@ -9,7 +9,7 @@ enum class EyeMethod { DIRECT, RELATIVE }
 data class GazeSettings(
     val gainX: Float = 1f, val gainY: Float = 1f, val offsetX: Float = 0f, val offsetY: Float = 0f,
     val response: Float = 1f, val smoothing: Float = .62f, val stabilization: Float = .009f,
-    val neutral: Float = .09f, val speed: Float = .85f, val edge: Float = .09f,
+    val neutral: Float = .09f, val speed: Float = .85f, val edge: Float = .11f,
     val head: Float = 1f, val wink: Float = 1f, val radius: Float = 11f,
     val color: Int = 0, val visible: Boolean = true,
 ) {
@@ -117,12 +117,14 @@ class GazeCursorProvider(private val model: GazeModel, val method: EyeMethod,
     private var raw: CursorPoint? = null
     private var closureAt = -1L
     private var freeze = false
+    private var lockPose: GazeFeatures? = null
     private val clicks = model.error <= .14f && settings.visible && plan.mode == InputMode.EYE_CONTROL
 
     fun interrupt(state: GazeStatus = GazeStatus.LOST): GazeOutput {
         wink?.cancel()
         motion.freeze()
         locked = null
+        lockPose = null
         stableAim = null
         anchor = null
         prior = null
@@ -142,7 +144,11 @@ class GazeCursorProvider(private val model: GazeModel, val method: EyeMethod,
         last = at
         if (gap || prior?.let { !f.continuous(it) } == true) interrupt()
         prior = f
-        if (!model.reference.supports(GazeFeatures.pose(f))) return interrupt(GazeStatus.RECENTER)
+        val pose = GazeFeatures.pose(f)
+        if (!model.reference.supports(pose)) return interrupt(GazeStatus.RECENTER)
+        if (lockPose?.supports(pose,.55f) == false) return interrupt()
+        if (lids != null && ((lids.right.open(f.right) && !f.right.irisValid) ||
+                (lids.left.open(f.left) && !f.left.irisValid))) return interrupt()
         val open = GazeFeatures.open(f,lids)
         val features = if (open) GazeFeatures.measure(f,lids) ?: return interrupt() else null
         val predicted = features?.let { model.predict(it,settings.head) }
@@ -154,6 +160,8 @@ class GazeCursorProvider(private val model: GazeModel, val method: EyeMethod,
         val candidate = if (bilateral || wink?.paused == true) motion.position else aim
         val result = if (clicks) wink?.update(sample,candidate,now) else null
         locked = result?.locked
+        if (locked != null && lockPose == null) lockPose = pose
+        if (locked == null) lockPose = null
         if (result?.paused == true) {
             motion.freeze()
             stableAim = null

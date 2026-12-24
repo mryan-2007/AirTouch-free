@@ -66,9 +66,9 @@ object FaceGeometry {
         val yaw = deg(-matrix[2], hypot(matrix[0], matrix[1]))
         val pitch = deg(matrix[6], matrix[10])
         val roll = deg(matrix[1], matrix[0])
+        fun midpoint(a: Int,b: Int) = Point3((p[a].x+p[b].x)/2,(p[a].y+p[b].y)/2)
         return Face(r,l,yaw,pitch,roll,scores["browInnerUp"] ?: 0f,
             minOf(scores["eyeLookDownLeft"] ?: 0f, scores["eyeLookDownRight"] ?: 0f), p[1],
-            length(p[33], p[263]) / w, length(p[33],p[263]) / w -
-                (length(p[33],p[133]) + length(p[362],p[263])) / (2*w))
+            length(p[33], p[263]) / w, length(midpoint(33,133),midpoint(362,263)) / w)
     }
 }
