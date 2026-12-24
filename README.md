@@ -1,9 +1,9 @@
 # AirTouch
 
-AirTouch **0.1.0** is a fork of [GestureControl](https://github.com/Git-Frk/GestureControl).
+AirTouch **0.2.0** is a fork of [GestureControl](https://github.com/Git-Frk/GestureControl).
 The [MIT license](LICENSE) and Franky George’s original copyright notice are preserved.
 
-[Build and install](docs/BUILD_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Phase 1 audit](docs/PHASE_1_REPORT.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
+[Build and install](docs/BUILD_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Cursor tuning and measurements](docs/PHASE_1C.md) · [Phase 1 audit](docs/PHASE_1_REPORT.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
 
 AirTouch lets you control an Android tablet or phone with hand gestures
 picked up by its front camera. Upstream developed and tested the original app using a wall-mounted
@@ -22,12 +22,12 @@ notification.
 
 ![Hand poses for pointing, pinching, two-finger scrolling, three-finger navigation, thumbs-up and thumbs-down](docs/images/gestures.png)
 
-Keep one whole hand visible in even lighting. For scrolling and navigation, tuck
+Start with one whole hand visible in even lighting. For scrolling and navigation, tuck
 your thumb toward your palm and curl the unused fingers.
 
 | Action | Gesture |
 | --- | --- |
-| Move the cursor | Extend your index finger and move its tip. |
+| Move the cursor | Point with a relaxed index finger. In relative mode, close a fist to reposition and point again. |
 | Tap | Point at a target, then touch thumb tip to index tip and hold briefly. Release between taps. |
 | Scroll | Extend index and middle fingers. Wait for **Scroll ready**, then move up, down, left or right. |
 | Back | Extend index, middle and ring fingers. Wait for **Navigation ready**, then move left. |
@@ -53,7 +53,7 @@ require a different working distance or adjustments to the existing tuning contr
 ## Build and install
 
 For the debug APK, open [AirTouch Android](https://github.com/mryan-2007/AirTouch-free/actions/workflows/android.yml)
-and choose a successful AirTouch run. Download **AirTouch-v0.1-debug.apk** from
+and choose a successful AirTouch run. Download **AirTouch-v0.2.0-debug.apk** from
 **Artifacts** within seven days. See the [build guide](docs/BUILD_GUIDE.md) for
 manual runs, local JDK 17 and SDK 35 setup, signature checks and installation.
 
@@ -79,6 +79,6 @@ camera** in the app or **Stop tracking** in the notification to finish.
 
 ## Scope
 
-Phase 1 preserves the hand controls. Eye tracking, hybrid input, drag and drop
+Phase 1C adds [adaptive pointing, relative mouse movement and diagnostics](docs/PHASE_1C.md). Eye tracking, hybrid input, drag and drop
 and multi-touch are [future work](docs/DEVELOPMENT_ROADMAP.md). See the
 [validation record and privacy review](docs/PHASE_1_REPORT.md) before testing.

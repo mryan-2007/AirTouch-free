@@ -18,13 +18,16 @@ View Binding. The activity and both services share one process.
    and a 10-second stall limit. The service is non-sticky.
 3. **CameraSession** binds front-camera preview and analysis in one viewport,
    preferring 640 × 480 and 4:3. A single worker keeps only the latest image and
-   caps processing at 12 fps by default. It rejects outdated rotation metadata,
-   crops and rotates a bitmap, and closes the image proxy even on failure.
+   uses sensor timestamps to pace inference at up to 24 FPS by default. CameraX
+   provides upright RGBA images. The worker borrows a direct plane or packs a
+   crop into reusable storage. It closes each image proxy even on failure.
 4. **HandTracker** loads `hand_landmarker.task` from APK assets, uses MediaPipe
-   CPU inference in VIDEO mode and returns up to one set of 21 landmarks.
-   VIDEO denotes timestamped inference with temporal tracking. There is no
-   video recorder. The worker closes the MediaPipe image and recycles bitmaps
-   after synchronous processing. Shutdown unbinds CameraX before worker cleanup.
+   VIDEO mode and returns up to one set of 21 landmarks. It defaults to CPU
+   and optionally compares delegates sequentially. VIDEO denotes timestamped
+   inference with temporal tracking. There is no recorder. The worker closes
+   each MediaPipe image after synchronous processing. Optional local matching
+   retains two small reference patches during a brief interruption. A single
+   pending frame slot bounds delivery to the main thread.
 5. **TrackingStore** publishes status and the latest `TrackingFrame` through
    LiveData. A frame contains landmarks, transforms, timing, rotation, generation
    and gesture results. Neither raw image bytes nor a video stream enter the store.
@@ -35,7 +38,7 @@ View Binding. The activity and both services share one process.
 | Path | Behavior |
 | --- | --- |
 | `recognition/` | Scale vertical coordinates to the same units as horizontal and depth. Check finite joints, bone lengths, finger angles, reach and thumb clearance. Classify palm, fist, thumbs up/down, unknown or absent. Exponential smoothing, a hold and cooldown stabilize confirmations. |
-| `cursor/` | Detect pointing and palm-relative pinch distance. Apply a time-based filter, dead zone and speed bound. Arm on a sustained point, freeze the aim during approach, debounce and confirm once, then require release and cooldown. |
+| `cursor/` | Separate pointer state from permission to act. Filter index movement with One Euro and map absolute position or integrate relative travel. Measure pinch distance in palm widths. Arm on a sustained point, freeze the aim during approach, debounce and confirm once, then require release and cooldown. |
 | `ui/` | `PreviewProjection` maps CameraX transforms to the preview. `LandmarkOverlay` draws the hand. `CursorUiController` limits selections to six local targets in `CursorTestArea`. |
 | `volume/` | Require fresh raw and confirmed thumb agreement. Rate-limit steps and reversals. Read back the actual music-stream volume, respecting device policy and fixed volume. |
 | `motion/` | Confirm a stable two- or three-finger pose with tucked thumb. Filter palm travel. Two fingers select directional swipes. Three fingers left/up request Back/Home with timing, neutral and cooldown checks. |
@@ -51,9 +54,12 @@ Stopping system control alone can leave background tracking enabled.
 Android binds `GestureAccessibilityService` only after the user enables it.
 Connection alone never arms control. The service ignores accessibility events
 and cannot retrieve window content. It draws `SystemCursorOverlay` as a
-non-focusable, touch-through accessibility window. `DisplayCursorMapper`
-mirrors front-camera coordinates once and maps them into the usable default
-display, excluding system bars and cutouts.
+non-focusable, touch-through accessibility window. `PointerTracker` mirrors
+the upright fingertip once. `DisplayArea` maps the resulting aim into the
+usable default display, excluding system bars and cutouts. Palm motion uses
+`DisplayCursorMapper.mapMotion` independently. Both cursor views use
+`PointerDraw` to interpolate on display frames. Only measured input can act.
+See [Phase 1C](PHASE_1C.md) for state transitions, settings and timing limits.
 
 `SystemInteractionEngine` arbitrates pinch and motion using `SystemCursorEngine`
 and `MotionStateMachine`. `DispatchGuard` reserves one in-flight action.
