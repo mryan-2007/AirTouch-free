@@ -1,6 +1,12 @@
 package dev.gestureos.camera
 
 import android.content.Context
+import android.os.PowerManager
+import dev.gestureos.face.FaceSample
+import dev.gestureos.face.VisionPlan
+import dev.gestureos.face.VisionSession
+import dev.gestureos.tracking.FaceTracker
+import dev.gestureos.tracking.HandResult
 import android.graphics.PixelFormat
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
@@ -70,6 +76,9 @@ data class TrackingFrame(
     val gestureMs: Float,
     val dropped: Long,
     val captureDelayMs: Long?,
+    val plan: VisionPlan,
+    val face: FaceSample?,
+    val faceFps: Float,
 )
 
 /** Service-owned capture and inference. Preview attachment never creates another camera session. */
@@ -98,6 +107,15 @@ class CameraSession(
     private var preview: Preview? = null
     private var analysis: ImageAnalysis? = null
     private var tracker: HandTracker? = null
+    private var faceTracker: FaceTracker? = null
+    private var schedule = FaceSchedule()
+    private var plan: VisionPlan? = null
+    private var faceCount = 0
+    private var faceFps = 0f
+    private var thermalAt = -1L
+    private var hot = false
+    private var lastProcessed = -1L
+    private val power = context.getSystemService(PowerManager::class.java)
     private var cameraState: LiveData<CameraState>? = null
     private var cameraObserver: Observer<CameraState>? = null
     private val classifier = GestureClassifier(config)
@@ -126,7 +144,7 @@ class CameraSession(
         worker.execute {
             try {
                 if (closed.get()) return@execute
-                tracker = HandTracker(appContext, config)
+                if (VisionSession.plan.mode.usesHand) tracker = HandTracker(appContext, config)
                 main.execute { if (!closed.get()) bindCamera() }
             } catch (error: Exception) {
                 fail("Hand model could not start", error)
@@ -214,6 +232,28 @@ class CameraSession(
                 throttleSkips++
                 return
             }
+            val active = VisionSession.plan
+            val mode = active.mode
+            if (plan !== active) {
+                plan = active
+                schedule = FaceSchedule()
+                smoother = LandmarkSmoother(config)
+                stateMachine = GestureStateMachine(config)
+                patches.reset()
+                if (!mode.usesFace) { faceTracker?.close(); faceTracker = null }
+                if (!mode.usesHand) { tracker?.close(); tracker = null }
+                fpsWindowMs = now
+                fpsCount = 0
+                faceCount = 0
+                processedFps = 0f
+                faceFps = 0f
+            }
+            if (now >= thermalAt) {
+                hot = power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE
+                thermalAt = now + 2000
+            }
+            if (hot && now - lastProcessed < 60) { throttleSkips++; return }
+            lastProcessed = now
             lastFrameMs = now
             if (processedOrientation != captureOrientation.generation) {
                 smoother = LandmarkSmoother(config)
@@ -230,10 +270,22 @@ class CameraSession(
             val plane = image.planes[0]
             val pixels = rgba.pack(plane.buffer, plane.rowStride, crop.left, crop.top, width, height)
             val prepared = SystemClock.elapsedRealtimeNanos()
-            val result = checkNotNull(tracker).detect(pixels, width, height, now)
+            // Both synchronous consumers borrow the same pixels before ImageProxy.close().
+            val result = if (mode.usesHand) {
+                val hand = tracker ?: HandTracker(appContext,config).also { tracker = it }
+                hand.detect(pixels, width, height, now)
+            } else HandResult(emptyList(),0f,null,"CPU",false)
+            val face = if (mode.usesFace && !result.transitioning &&
+                schedule.due(now,!mode.usesHand,hot,result.normalizedLandmarks.isNotEmpty())) {
+                val model = faceTracker ?: FaceTracker(appContext).also { faceTracker = it }
+                model.detect(pixels,width,height,now).also {
+                    schedule.cost(it.costMs + result.inferenceMs)
+                    faceCount++
+                }
+            } else null
             val detected = SystemClock.elapsedRealtimeNanos()
             val normalized = if (result.transitioning) emptyList() else result.normalizedLandmarks
-            val patch = if (usePatches && !result.transitioning) patches.update(pixels, width, height, now, normalized)
+            val patch = if (mode.usesHand && usePatches && !result.transitioning) patches.update(pixels, width, height, now, normalized)
                 else { patches.reset(); null }
             val complete = normalized.size == 21 && normalized.all { it.isFinite() && it.x in 0f..1f && it.y in 0f..1f }
             val geometry = if (complete) isotropicLandmarks(normalized, width, height) else emptyList()
@@ -242,9 +294,11 @@ class CameraSession(
             val recognition = stateMachine.update(classifier.classify(smoothed), now)
             val end = SystemClock.uptimeMillis()
             analyzed++
-            if (fpsWindowMs == 0L) fpsWindowMs = end else fpsCount++
+            if (mode.usesHand) fpsCount++
             if (end - fpsWindowMs >= 1000) {
                 processedFps = fpsCount * 1000f / (end - fpsWindowMs)
+                faceFps = faceCount * 1000f / (end - fpsWindowMs)
+                faceCount = 0
                 fpsWindowMs = end
                 fpsCount = 0
             }
@@ -254,12 +308,12 @@ class CameraSession(
                 processedFps, throttleSkips, now, sessionGeneration, captureOrientation.generation,
                 captureOrientation.displayRotation, result.side, patch, result.delegate, result.transitioning,
                 meter.fps, (prepared - start) / 1_000_000f, (done - detected) / 1_000_000f,
-                maxOf(throttleSkips, meter.count - analyzed) + replaced.get(), delay)
+                maxOf(throttleSkips, meter.count - analyzed) + replaced.get(), delay, active, face, faceFps)
             // At most one posted delivery. An overloaded UI never replays old gesture frames.
             if (pending.getAndSet(frame) == null) {
                 main.execute {
                     val fresh = pending.getAndSet(null) ?: return@execute
-                    if (!closed.get() && !failed.get() && orientation.get().generation == fresh.orientationGeneration) {
+                    if (!closed.get() && !failed.get() && fresh.plan === VisionSession.plan && orientation.get().generation == fresh.orientationGeneration) {
                         onFrame(fresh)
                     }
                 }
@@ -299,7 +353,7 @@ class CameraSession(
         }
         worker.execute {
             try {
-                tracker?.close()
+                try { faceTracker?.close() } finally { tracker?.close() }
             } catch (error: Exception) {
                 Log.w(TAG, "Tracker close failed", error)
             } finally {
