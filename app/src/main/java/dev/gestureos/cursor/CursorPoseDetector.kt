@@ -16,7 +16,7 @@ data class CursorPose(
 
 /** Separate from the four established gestures; geometry uses isotropic x/y/z units. */
 class CursorPoseDetector(private val recognition: RecognitionConfig = RecognitionConfig()) {
-    fun detect(hand: List<Point3>): CursorPose {
+    fun detect(hand: List<Point3>, style: Pointing = Pointing.STRICT): CursorPose {
         if (hand.size != 21 || hand.any { !it.isFinite() }) return CursorPose()
         val palm = hand[5].distance(hand[17])
         if (palm < 1e-5f || GestureClassifier.BONES.any { (a, b) -> hand[a].distance(hand[b]) < palm * 0.01f }) return CursorPose()
@@ -33,7 +33,27 @@ class CursorPoseDetector(private val recognition: RecognitionConfig = Recognitio
         val indexClearOfPalm = hand[8].distance(hand[5]) > palm * 0.4f &&
             jointAngle(hand[5], hand[6], hand[7]) >= 110f &&
             hand[8].distance(hand[0]) >= hand[6].distance(hand[0]) * 0.9f
-        return CursorPose(true, otherFingersCurled && indexExtended && thumbCurled,
+        val pointing = if (style == Pointing.STRICT) {
+            otherFingersCurled && indexExtended && thumbCurled
+        } else {
+            // Reserve a clearly extended middle finger for motion. The thumb is free.
+            val middleExtended = jointAngle(hand[9], hand[10], hand[11]) >= recognition.extendedAngle &&
+                jointAngle(hand[10], hand[11], hand[12]) >= recognition.extendedAngle &&
+                hand[12].distance(hand[0]) > hand[10].distance(hand[0]) * recognition.tipReachRatio
+            !middleExtended && indexClearOfPalm && reliableIndex(hand)
+        }
+        return CursorPose(true, pointing,
             indexClearOfPalm, hand[4].distance(hand[8]) / palm, hand[0], palm)
+    }
+
+    /** Works without a wrist or pinky. Reject collapsed, doubled-back or implausible chains. */
+    fun reliableIndex(hand: List<Point3>): Boolean {
+        if (hand.size != 21 || (5..8).any { !hand[it].isFinite() }) return false
+        val base = hand[5].distance(hand[6])
+        return base > 0.008f && hand[6].distance(hand[7]) / base in 0.15f..1.8f &&
+            hand[7].distance(hand[8]) / base in 0.12f..1.6f &&
+            hand[5].distance(hand[8]) > base * 1.2f &&
+            jointAngle(hand[5], hand[6], hand[7]) >= 125f &&
+            jointAngle(hand[6], hand[7], hand[8]) >= 120f
     }
 }

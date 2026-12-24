@@ -45,7 +45,7 @@ class CursorMapper(private val config: CursorConfig) {
         val active = visibleBounds.region(config.region)
         return CursorPoint(
             ((point.x - active.left) / active.width - 0.5f) * config.sensitivity + 0.5f,
-            ((point.y - active.top) / active.height - 0.5f) * config.sensitivity + 0.5f,
+            ((point.y - active.top) / active.height - 0.5f) * config.verticalSensitivity + 0.5f,
         ).clamped()
     }
 }
