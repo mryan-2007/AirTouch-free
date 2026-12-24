@@ -17,10 +17,15 @@ class CursorStateMachine(private val config: CursorConfig = CursorConfig()) {
     // Position is already stabilized upstream. Keep a short history before finger flexion.
     private val history = ArrayDeque<Pair<Long, CursorPoint>>()
     private fun lockAim(at: Long) {
-        val recent = history.firstOrNull { at - it.first <= 85 }?.second ?: return
         val current = result.position ?: return
-        if (recent.distance(current) <= 0.045f) result = result.copy(position = recent)
+        val recent = history.filter { at - it.first in 0..config.aimHistoryMs }.map { it.second }
         history.clear()
+        val stable = recent.zipWithNext().lastOrNull { (a, b) -> a.distance(b) <= 0.012f }?.second
+            ?: recent.firstOrNull() ?: return
+        // Never pull a newly reached edge back in, or rewind a large intentional movement.
+        fun axis(value: Float, old: Float) = if (value == 0f || value == 1f) value else old
+        if (stable.distance(current) <= 0.045f) result = result.copy(
+            position = CursorPoint(axis(current.x, stable.x), axis(current.y, stable.y)))
     }
     private var result = CursorResult()
     private var lastFrameAt: Long? = null
@@ -138,7 +143,7 @@ class CursorStateMachine(private val config: CursorConfig = CursorConfig()) {
         approachSince = null
         pointingSince = pointingSince ?: frameAtMs
         armed = frameAtMs - checkNotNull(pointingSince) >= config.pointArmMs
-        while (history.isNotEmpty() && frameAtMs - history.first().first > 100) history.removeFirst()
+        while (history.isNotEmpty() && frameAtMs - history.first().first > config.aimHistoryMs) history.removeFirst()
         history.addLast(frameAtMs to mapped.clamped())
         result = CursorResult(CursorState.POINTING, mapped.clamped(), ratio, armed = armed)
         return result

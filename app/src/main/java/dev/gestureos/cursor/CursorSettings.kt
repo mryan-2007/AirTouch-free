@@ -10,9 +10,22 @@ object CursorSettings {
     val fast = balanced.copy(sensitivity = 2.2f, verticalSensitivity = 2.2f,
         minCutoff = 2.2f, beta = 20f, deadZone = 0.0015f, acceleration = 2.4f)
 
+    val fastPrecise = balanced.copy(sensitivity = 2f, verticalSensitivity = 1.85f,
+        minCutoff = 0.85f, beta = 22f, derivativeCutoff = 2.2f, precisionGain = 0.55f,
+        deadZone = 0.0018f, acceleration = 2.7f, edgeInset = 0.025f)
+
+    fun orientation(context: Context) =
+        if (context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+            "landscape" else "portrait"
+
     private fun prefs(context: Context) = context.getSharedPreferences("cursor", Context.MODE_PRIVATE)
 
-    fun load(context: Context): CursorConfig = runCatching {
+    fun load(context: Context): CursorConfig = saved(context, "active") ?: legacy(context)
+
+    fun saved(context: Context, slot: String) =
+        prefs(context).getString(orientation(context) + "." + slot, null)?.let(ProfileCodec::decode)
+
+    private fun legacy(context: Context): CursorConfig = runCatching {
         with(prefs(context)) {
             val gain = getFloat("sensitivity", balanced.sensitivity)
             balanced.copy(
@@ -37,29 +50,7 @@ object CursorSettings {
         }
     }.getOrDefault(balanced)
 
-    fun save(context: Context, c: CursorConfig) = prefs(context).edit {
-        putFloat("sensitivity", c.sensitivity)
-        putFloat("vertical", c.verticalSensitivity)
-        putString("movement", c.movement.name)
-        putString("pointing", c.pointing.name)
-        putFloat("acceleration", c.acceleration)
-        putFloat("minCutoff", c.minCutoff)
-        putFloat("beta", c.beta)
-        putFloat("derivative", c.derivativeCutoff)
-        putLong("grace", c.graceMs)
-        putLong("persistence", c.persistenceMs)
-        putBoolean("partial", c.partialTracking)
-        putFloat("deadZone", c.deadZone)
-        putFloat("left", c.region.left)
-        putFloat("top", c.region.top)
-        putFloat("right", c.region.right)
-        putFloat("bottom", c.region.bottom)
-        putFloat("entry", c.pinchEntry)
-        putFloat("release", c.pinchRelease)
-        putLong("arm", c.pointArmMs)
-        putLong("debounce", c.pinchDebounceMs)
-        putLong("confirm", c.pinchConfirmMs)
-        putLong("releaseMs", c.releaseMs)
-        putLong("cooldown", c.clickCooldownMs)
+    fun save(context: Context, c: CursorConfig, slot: String = "active") = prefs(context).edit {
+        putString(orientation(context) + "." + slot, ProfileCodec.encode(c))
     }
 }
