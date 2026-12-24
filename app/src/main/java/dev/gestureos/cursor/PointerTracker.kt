@@ -95,9 +95,18 @@ class PointerTracker(private val config: CursorConfig, recognition: RecognitionC
 
     private fun move(tip: CursorPoint, at: Long, recovering: Boolean = false) {
         // Use the same upright, front-mirrored image for both controllers, independent of letterboxing.
-        val stable = filter.update(CursorPoint(1f - tip.x, tip.y), at)
-        val target = if (config.movement == Movement.RELATIVE) relative.update(stable, at)
-            else checkNotNull(mapper.map(stable, identity, unit))
+        val input = CursorPoint(1f - tip.x, tip.y)
+        val target = if (config.movement == Movement.RELATIVE) {
+            relative.update(filter.update(input, at, relative.position), at)
+        } else {
+            val mapped = checkNotNull(mapper.map(input, identity, unit))
+            // Bound the filter input too. Excess travel must never have to be paid back.
+            val previous = position
+            val stops = CursorPoint(
+                if (mapped.x == 0f || mapped.x == 1f) mapped.x else previous?.x ?: mapped.x,
+                if (mapped.y == 0f || mapped.y == 1f) mapped.y else previous?.y ?: mapped.y)
+            filter.update(mapped, at, stops)
+        }
         val old = position
         position = if (old != null && recovering) {
             val fraction = (0.045f / old.distance(target).coerceAtLeast(0.045f))

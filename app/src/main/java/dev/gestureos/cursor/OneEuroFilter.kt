@@ -13,8 +13,12 @@ class OneEuroFilter(private val config: CursorConfig) {
 
         private fun alpha(dt: Float, hz: Float) = 1f / (1f + 1f / (2f * PI.toFloat() * hz * dt))
 
-        fun step(value: Float, dt: Float): Float {
-            if (dt <= 0f) {
+        fun step(value: Float, dt: Float, boundary: Float?): Float {
+            // Discard outward filter travel at a stop, including the first inward sample.
+            val pinned = boundary == 0f || boundary == 1f
+            val reversing = (value - raw) * velocity < 0f && abs(value - raw) > maxOf(0.008f, config.deadZone * 2)
+
+            if (dt <= 0f || pinned || (reversing && (value - raw) * (value - output) < 0f)) {
                 raw = value
                 filtered = value
                 output = value
@@ -38,12 +42,12 @@ class OneEuroFilter(private val config: CursorConfig) {
     private var output = CursorPoint(0f, 0f)
     fun reset() { last = -1L }
 
-    fun update(input: CursorPoint, ms: Long): CursorPoint {
+    fun update(input: CursorPoint, ms: Long, boundary: CursorPoint? = null): CursorPoint {
         require(input.finite() && ms >= 0)
         if (ms <= last) return output
         val dt = if (last < 0 || ms - last > config.persistenceMs) 0f else (ms - last) / 1000f
         last = ms
-        output = CursorPoint(x.step(input.x, dt), y.step(input.y, dt))
+        output = CursorPoint(x.step(input.x, dt, boundary?.x), y.step(input.y, dt, boundary?.y))
         return output
     }
 }
@@ -56,14 +60,17 @@ class RelativeMouse(private val config: CursorConfig) {
         private set
 
     fun clutch() { anchor = null }
-    fun reset() { clutch(); position = CursorPoint(0.5f, 0.5f) }
+    fun reset() { clutch(); position = CursorPoint(0.5f + config.offsetX, 0.5f + config.offsetY) }
+    fun snap(point: CursorPoint) { clutch(); position = point.clamped() }
+    init { reset() }
 
     fun update(point: CursorPoint, ms: Long): CursorPoint {
         val previous = anchor
         if (!point.finite() || (previous != null && ms <= last)) return position
         if (previous != null && ms - last <= config.maxFrameAgeMs) {
             val speed = point.distance(previous) * 1000f / (ms - last)
-            val gain = 1f + config.acceleration * speed / (0.75f + speed)
+            val fine = config.precisionGain + (1f - config.precisionGain) * speed / (0.15f + speed)
+            val gain = (fine + config.acceleration * speed / (0.75f + speed)) / (1f - 2f * config.edgeInset)
             position = CursorPoint(
                 position.x + (point.x - previous.x) * config.sensitivity * gain / config.region.width,
                 position.y + (point.y - previous.y) * config.verticalSensitivity * gain / config.region.height,
