@@ -28,7 +28,11 @@ View Binding. The activity and both services share one process.
    each MediaPipe image after synchronous processing. Optional local matching
    retains two small reference patches during a brief interruption. A single
    pending frame slot bounds delivery to the main thread.
-5. **TrackingStore** publishes status and the latest `TrackingFrame` through
+5. **FaceTracker** is created on demand in the same worker. One upright frame
+   supplies both synchronous consumers before closing. Eye Preview releases
+   the hand model. Hand Only closes the face model. A fresh vision plan
+   invalidates frames queued under the previous mode.
+6. **TrackingStore** publishes status and the latest `TrackingFrame` through
    LiveData. A frame contains landmarks, transforms, timing, rotation, generation
    and gesture results. Neither raw image bytes nor a video stream enter the store.
    Stop clears the frame. UI and accessibility consumers reject stale observations.
@@ -39,7 +43,8 @@ View Binding. The activity and both services share one process.
 | --- | --- |
 | `recognition/` | Scale vertical coordinates to the same units as horizontal and depth. Check finite joints, bone lengths, finger angles, reach and thumb clearance. Classify palm, fist, thumbs up/down, unknown or absent. Exponential smoothing, a hold and cooldown stabilize confirmations. |
 | `cursor/` | Separate pointer state from permission to act. Filter index movement with One Euro and map absolute position or integrate relative travel. Measure pinch distance in palm widths. Arm on a sustained point, freeze the aim during approach, debounce and confirm once, then require release and cooldown. |
-| `ui/` | `PreviewProjection` maps CameraX transforms to the preview. `LandmarkOverlay` draws the hand. `CursorUiController` limits selections to six local targets in `CursorTestArea`. |
+| `face/` | Compute eyelid ratios, blink evidence, iris position and head orientation. Fit per-eye thresholds. Arbitrate the independent wink state machine against pinch and motion before either practice or system dispatch. |
+| `ui/` | `PreviewProjection` maps CameraX transforms to the preview. `LandmarkOverlay` draws the hand. `CursorUiController` limits selections to six local targets or eight precision targets in `CursorTestArea`. `ControlStudio` hosts settings and calibration below the fixed camera preview. |
 | `volume/` | Require fresh raw and confirmed thumb agreement. Rate-limit steps and reversals. Read back the actual music-stream volume, respecting device policy and fixed volume. |
 | `motion/` | Confirm a stable two- or three-finger pose with tucked thumb. Filter palm travel. Two fingers select directional swipes. Three fingers left/up request Back/Home with timing, neutral and cooldown checks. |
 | `interaction/` | `InteractionModePolicy` enforces exclusive ownership and prerequisites. Leaving the activity disables volume and local cursor actions. System mode requires a connected accessibility service and also enables background camera tracking. |
@@ -59,11 +64,11 @@ the upright fingertip once. `DisplayArea` maps the resulting aim into the
 usable default display, excluding system bars and cutouts. Palm motion uses
 `DisplayCursorMapper.mapMotion` independently. Both cursor views use
 `PointerDraw` to interpolate on display frames. Only measured input can act.
-See [Phase 1C](PHASE_1C.md) for state transitions, settings and timing limits.
+See [Phase 2](PHASE_2.md) for current settings, action gates and measurement limits.
 
 `SystemInteractionEngine` arbitrates pinch and motion using `SystemCursorEngine`
 and `MotionStateMachine`. `DispatchGuard` reserves one in-flight action.
-The service uses `dispatchGesture` for a single tap or swipe and
+The service uses `dispatchGesture` for a tap, two timed tap strokes, a held press or a swipe and
 `performGlobalAction` for Back/Home. It checks the session, display, permissions
 and lock state. Lost tracking cancels pending interaction. Lock, rotation,
 interruption or failed dispatch can disarm the mode. A callback cannot generate

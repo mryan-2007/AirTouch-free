@@ -1,9 +1,9 @@
 # AirTouch
 
-AirTouch **0.2.0** is a fork of [GestureControl](https://github.com/Git-Frk/GestureControl).
+AirTouch **0.3.0** is a fork of [GestureControl](https://github.com/Git-Frk/GestureControl).
 The [MIT license](LICENSE) and Franky George’s original copyright notice are preserved.
 
-[Build and install](docs/BUILD_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Cursor tuning and measurements](docs/PHASE_1C.md) · [Phase 1 audit](docs/PHASE_1_REPORT.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
+[Build and install](docs/BUILD_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Calibration and winks](docs/PHASE_2.md) · [Phase 1 audit](docs/PHASE_1_REPORT.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
 
 AirTouch lets you control an Android tablet or phone with hand gestures
 picked up by its front camera. Upstream developed and tested the original app using a wall-mounted
@@ -17,6 +17,17 @@ Built with **Kotlin, CameraX and MediaPipe**, with Android's AccessibilityServic
 handling system-wide actions. Tracking runs on-device, and camera frames stay in
 memory. Background tracking uses a foreground service with a **Stop tracking**
 notification.
+
+## Personalize the cursor
+
+Use **AirTouch · Menu → Hand Calibration** to adjust each axis or run the
+guided exercise. Save separate settings in portrait and landscape. Practice
+with the local targets first. **Hand Only** is the initial mode.
+
+For optional wink clicks, complete **Eye Calibration**, verify your right eye,
+then choose **Control Modes → Hand + Wink** and enable the in-app cursor.
+**Combined** also accepts pinch. **Eye Preview** is a diagnostic view.
+See [calibration, gesture safety and the device checklist](docs/PHASE_2.md).
 
 ## Gestures
 
@@ -53,7 +64,7 @@ require a different working distance or adjustments to the existing tuning contr
 ## Build and install
 
 For the debug APK, open [AirTouch Android](https://github.com/mryan-2007/AirTouch-free/actions/workflows/android.yml)
-and choose a successful AirTouch run. Download **AirTouch-v0.2.0-debug.apk** from
+and choose a successful AirTouch run. Download **AirTouch-v0.3.0-debug.apk** from
 **Artifacts** within seven days. See the [build guide](docs/BUILD_GUIDE.md) for
 manual runs, local JDK 17 and SDK 35 setup, signature checks and installation.
 
@@ -79,6 +90,6 @@ camera** in the app or **Stop tracking** in the notification to finish.
 
 ## Scope
 
-Phase 1C adds [adaptive pointing, relative mouse movement and diagnostics](docs/PHASE_1C.md). Eye tracking, hybrid input, drag and drop
+Phase 2 adds offline eye measurements and optional wink actions to the [Phase 1C cursor](docs/PHASE_1C.md). Gaze positioning, drag and drop
 and multi-touch are [future work](docs/DEVELOPMENT_ROADMAP.md). See the
 [validation record and privacy review](docs/PHASE_1_REPORT.md) before testing.

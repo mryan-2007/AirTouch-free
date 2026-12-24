@@ -9,34 +9,19 @@ background Stop, cursor accuracy and gesture regressions. Measure frame rate,
 latency, battery use and heat at both 60 and 90 cm. Keep that baseline for
 future comparisons.
 
-## Proposed eye tracking experiments
+## Phase 2 evaluation
 
-1. Evaluate an offline face and eye model with redistribution terms, local
-   processing and measured ARM costs. Integrate an optional tracker alongside
-   `HandTracker` behind `CameraSession`. Reuse the same upright, cropped
-   frame, owner and time base. Preserve hand-only performance when disabled.
-2. Keep the output separate from hand landmarks. Carry eye visibility,
-   left/right identity, confidence, timestamp, rotation and session generation.
-   Test anatomical left and right against front-camera mirroring. Reject
-   occlusion, stale frames and uncertain tracking.
-3. Prototype personalized gaze calibration in the local test area. Evaluate
-   per-user error and drift by orientation. Store only necessary derived
-   calibration values locally, with explicit reset and deletion controls.
-4. Validate independent eye closures and deliberate right-eye winks against
-   ordinary blinks, looking away and tracking loss. Measure false activations
-   and fatigue before considering any system action.
+The [calibration and wink implementation](PHASE_2.md) needs physical acceptance
+on Android 15. Collect per-mode timing summaries, misses and unintended actions
+with ordinary blinks, glasses, head movement and mixed gestures. Include
+battery and thermal checks on a sustained run. Keep images out of test reports.
 
-## Proposed hybrid control
+## Phase 3 research
 
-Keep one selected mode in `InteractionModePolicy`. Define explicit ownership
-of aiming and confirmation before feeding the existing cursor filters and
-`SystemInteractionEngine`. Require fresh observations on the same display and
-session, cancel on ambiguous input, and prevent duplicate actions. Keep
-`GestureAccessibilityService` as the sole system dispatcher. Exercise conflicting
-inputs, delays and disarming with deterministic unit tests and the local test
-area before testing system-wide.
+Use the existing shared worker and eye measurements for a separate local gaze
+experiment. Establish a per-user, orientation-specific mapping and measure
+held-out target errors, drift and fatigue. Check confidence and calibration
+expiry before considering system gaze actions. Continue to use one action owner
+and keep the emergency stop independent of recognition.
 
-Evaluate drag and drop, multi-touch and additional gestures separately.
-Each needs cancellation and release tests, a deliberate way to exit,
-and device measurements of CPU load, battery drain and thermal throttling.
-None of these extensions is implemented in Phase 1.
+Drag and drop, multi-touch and other gestures remain separate future work.
