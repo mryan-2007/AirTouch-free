@@ -19,6 +19,7 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
     private val density = resources.displayMetrics.density
     private val inset = 14f * density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val draw = PointerDraw(this)
     private var cursor = CursorResult()
     private var pendingFrameAt: Long? = null
     private var selections = 0
@@ -45,7 +46,7 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
     fun show(result: CursorResult, frameAtMs: Long? = null) {
         cursor = result
         pendingFrameAt = if (result.position != null) frameAtMs else null
-        postInvalidateOnAnimation()
+        draw.submit(result.position, pendingFrameAt, result.state == CursorState.POINTING)
     }
 
     fun select(point: CursorPoint): Boolean {
@@ -79,7 +80,7 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
-        val position = cursor.position ?: return
+        val position = draw.next() ?: return
         val x = inset + position.x * (width - 2 * inset).coerceAtLeast(1f)
         val y = inset + position.y * (height - 2 * inset).coerceAtLeast(1f)
         val radius = 10f * density

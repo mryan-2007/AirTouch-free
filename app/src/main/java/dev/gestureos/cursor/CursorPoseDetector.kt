@@ -16,10 +16,13 @@ data class CursorPose(
 
 /** Separate from the four established gestures; geometry uses isotropic x/y/z units. */
 class CursorPoseDetector(private val recognition: RecognitionConfig = RecognitionConfig()) {
-    fun detect(hand: List<Point3>): CursorPose {
+    fun detect(hand: List<Point3>, style: Pointing = Pointing.STRICT): CursorPose {
         if (hand.size != 21 || hand.any { !it.isFinite() }) return CursorPose()
         val palm = hand[5].distance(hand[17])
         if (palm < 1e-5f || GestureClassifier.BONES.any { (a, b) -> hand[a].distance(hand[b]) < palm * 0.01f }) return CursorPose()
+        // A stretched or collapsed tip can mimic a pinch or an extended finger.
+        if (!plausibleSegments(hand) || hand[5].distance(hand[6]) / palm !in 0.10f..1.25f ||
+            hand[3].distance(hand[4]) / palm !in 0.04f..1.20f) return CursorPose()
         fun folded(mcp: Int) = jointAngle(hand[mcp], hand[mcp + 1], hand[mcp + 2]) <= recognition.foldedAngle ||
             jointAngle(hand[mcp + 1], hand[mcp + 2], hand[mcp + 3]) <= recognition.foldedAngle ||
             hand[mcp + 3].distance(hand[0]) < hand[mcp + 1].distance(hand[0]) * 0.95f
@@ -33,7 +36,30 @@ class CursorPoseDetector(private val recognition: RecognitionConfig = Recognitio
         val indexClearOfPalm = hand[8].distance(hand[5]) > palm * 0.4f &&
             jointAngle(hand[5], hand[6], hand[7]) >= 110f &&
             hand[8].distance(hand[0]) >= hand[6].distance(hand[0]) * 0.9f
-        return CursorPose(true, otherFingersCurled && indexExtended && thumbCurled,
+        val pointing = if (style == Pointing.STRICT) {
+            otherFingersCurled && indexExtended && thumbCurled
+        } else {
+            // Reserve a clearly extended middle finger for motion. The thumb is free.
+            val middleExtended = jointAngle(hand[9], hand[10], hand[11]) >= recognition.extendedAngle &&
+                jointAngle(hand[10], hand[11], hand[12]) >= recognition.extendedAngle &&
+                hand[12].distance(hand[0]) > hand[10].distance(hand[0]) * recognition.tipReachRatio
+            !middleExtended && indexClearOfPalm && reliableIndex(hand)
+        }
+        return CursorPose(true, pointing,
             indexClearOfPalm, hand[4].distance(hand[8]) / palm, hand[0], palm)
+    }
+
+    private fun plausibleSegments(hand: List<Point3>): Boolean {
+        val base = hand[5].distance(hand[6])
+        return base > 0.008f && hand[6].distance(hand[7]) / base in 0.15f..1.8f &&
+            hand[7].distance(hand[8]) / base in 0.12f..1.6f
+    }
+
+    /** Works without a wrist or pinky. Reject collapsed, doubled-back or implausible chains. */
+    fun reliableIndex(hand: List<Point3>): Boolean {
+        if (hand.size != 21 || (5..8).any { !hand[it].isFinite() } || !plausibleSegments(hand)) return false
+        return hand[5].distance(hand[8]) > hand[5].distance(hand[6]) * 1.2f &&
+            jointAngle(hand[5], hand[6], hand[7]) >= 125f &&
+            jointAngle(hand[6], hand[7], hand[8]) >= 120f
     }
 }

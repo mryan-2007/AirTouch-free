@@ -1,5 +1,6 @@
 package dev.gestureos.accessibility
 
+import dev.gestureos.ui.PointerDraw
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -21,26 +22,21 @@ class SystemCursorOverlay(context: Context) : View(context) {
     private var result = CursorResult()
     private var outcome = TapOutcome.NONE
     private var frameAt: Long? = null
-    private var lossAt: Long? = null
+    private val draw = PointerDraw(this)
     private var interactionLabel = ""
     private val screenOrigin = IntArray(2)
-    val pointerVisible get() = point != null && (result.position != null ||
-        lossAt?.let { SystemClock.uptimeMillis() - it < 250 } == true)
+    val pointerVisible get() = point != null
     val pointerPosition get() = point.takeIf { pointerVisible }
 
     init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
     fun show(position: CursorPoint?, cursor: CursorResult, tapOutcome: TapOutcome, observedAtMs: Long?, label: String = "") {
-        if (cursor.state == CursorState.TRACKING_LOST && result.state != CursorState.TRACKING_LOST) {
-            lossAt = SystemClock.uptimeMillis()
-        }
-        if (position != null) point = position
-        else if (cursor.state != CursorState.TRACKING_LOST) point = null
+        point = position
+        draw.submit(position, observedAtMs, cursor.state == CursorState.POINTING)
         result = cursor
         outcome = tapOutcome
         frameAt = observedAtMs
         interactionLabel = label
-        invalidate()
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
@@ -56,7 +52,7 @@ class SystemCursorOverlay(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (!pointerVisible) return
-        val position = point ?: return
+        val position = draw.next() ?: return
         getLocationOnScreen(screenOrigin)
         val x = position.x - screenOrigin[0]
         val y = position.y - screenOrigin[1]

@@ -1,8 +1,21 @@
 package dev.gestureos.cursor
 
+enum class Movement { ABSOLUTE, RELATIVE }
+enum class Pointing { RELAXED, STRICT }
+
 /** All distances are normalized to the visible image, interactive area, or palm width. */
 data class CursorConfig(
     val sensitivity: Float = 1f,
+    val verticalSensitivity: Float = sensitivity,
+    val movement: Movement = Movement.ABSOLUTE,
+    val pointing: Pointing = Pointing.RELAXED,
+    val acceleration: Float = 1.6f,
+    val minCutoff: Float = 0.9f,
+    val beta: Float = 14f,
+    val derivativeCutoff: Float = 1.5f,
+    val graceMs: Long = 150,
+    val persistenceMs: Long = 400,
+    val partialTracking: Boolean = false,
     val smoothingMs: Float = 85f,
     val deadZone: Float = 0.004f,
     val maxSpeed: Float = 3f,
@@ -18,7 +31,10 @@ data class CursorConfig(
     val maxFrameAgeMs: Long = 350,
 ) {
     init {
-        require(sensitivity in 0.5f..2f && smoothingMs in 0f..300f)
+        require(sensitivity in 0.5f..4f && verticalSensitivity in 0.5f..4f)
+        require(acceleration in 0f..5f && minCutoff in 0.2f..15f && beta in 0f..60f)
+        require(derivativeCutoff in 0.2f..10f && graceMs in 50..200 && persistenceMs in graceMs..800)
+        require(smoothingMs in 0f..300f)
         require(deadZone in 0f..0.03f && maxSpeed in 0.5f..6f)
         require(region.left >= 0f && region.top >= 0f && region.right <= 1f && region.bottom <= 1f)
         require(region.width >= 0.3f && region.height >= 0.3f)

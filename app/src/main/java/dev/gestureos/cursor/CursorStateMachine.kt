@@ -14,7 +14,14 @@ data class CursorResult(
 
 /** Fresh frames alone can emit a click. Every pinch needs a released, stable pointing pose first. */
 class CursorStateMachine(private val config: CursorConfig = CursorConfig()) {
-    private val filter = CursorFilter(config)
+    // Position is already stabilized upstream. Keep a short history before finger flexion.
+    private val history = ArrayDeque<Pair<Long, CursorPoint>>()
+    private fun lockAim(at: Long) {
+        val recent = history.firstOrNull { at - it.first <= 85 }?.second ?: return
+        val current = result.position ?: return
+        if (recent.distance(current) <= 0.045f) result = result.copy(position = recent)
+        history.clear()
+    }
     private var result = CursorResult()
     private var lastFrameAt: Long? = null
     private var pointingSince: Long? = null
@@ -37,7 +44,7 @@ class CursorStateMachine(private val config: CursorConfig = CursorConfig()) {
     fun suspendInteraction(): CursorResult = cancel(CursorState.IDLE)
 
     private fun cancel(state: CursorState, ratio: Float? = null): CursorResult {
-        filter.reset()
+        history.clear()
         pointingSince = null
         pinchSince = null
         approachSince = null
@@ -89,7 +96,7 @@ class CursorStateMachine(private val config: CursorConfig = CursorConfig()) {
                     pinchSince = null
                     pointingSince = null
                     releasedSince = null
-                    filter.reset()
+                    history.clear()
                 } else return publish(if (clickFired) CursorState.CLICKED else CursorState.PINCHING, ratio)
             } else {
                 releasedSince = null
@@ -113,6 +120,7 @@ class CursorStateMachine(private val config: CursorConfig = CursorConfig()) {
             return cancel(CursorState.IDLE, ratio)
         }
         if (armed && ratio <= config.pinchEntry) {
+            lockAim(frameAtMs)
             approachSince = null
             pinchSince = frameAtMs
             return publish(CursorState.PINCHING, ratio)
@@ -122,6 +130,7 @@ class CursorStateMachine(private val config: CursorConfig = CursorConfig()) {
         // A fist is excluded by the index geometry. Other fingers may relax after arming.
         // Freeze an armed pointer for a bounded transition while the index bends.
         if (armed && (ratio < config.pinchRelease || !pose.pointing)) {
+            if (approachSince == null) lockAim(frameAtMs)
             approachSince = approachSince ?: frameAtMs
             return publish(CursorState.PINCHING, ratio)
         }
@@ -129,7 +138,9 @@ class CursorStateMachine(private val config: CursorConfig = CursorConfig()) {
         approachSince = null
         pointingSince = pointingSince ?: frameAtMs
         armed = frameAtMs - checkNotNull(pointingSince) >= config.pointArmMs
-        result = CursorResult(CursorState.POINTING, filter.update(mapped, frameAtMs), ratio, armed = armed)
+        while (history.isNotEmpty() && frameAtMs - history.first().first > 100) history.removeFirst()
+        history.addLast(frameAtMs to mapped.clamped())
+        result = CursorResult(CursorState.POINTING, mapped.clamped(), ratio, armed = armed)
         return result
     }
 

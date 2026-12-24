@@ -86,6 +86,20 @@
             <TextView android:id="@+id/diagnostics" android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:text="@string/diagnostics_idle" android:textColor="#B4C5CF" android:textSize="12sp"
                 android:fontFamily="monospace" android:layout_marginTop="4dp" />
+            <CheckBox android:id="@+id/showMetrics" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:saveEnabled="false"
+                android:text="@string/metrics_title" />
+            <LinearLayout android:id="@+id/metricsPanel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+                <TextView android:id="@+id/metrics" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:textSize="13sp" android:fontFamily="monospace" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/metrics_help" android:textSize="12sp" />
+                <Button android:id="@+id/resetMetrics" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="@string/metrics_reset" />
+                <Button android:id="@+id/copyMetrics" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="@string/metrics_copy" />
+            </LinearLayout>
             <Switch android:id="@+id/volumeEnabled" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:minHeight="48dp"
                 android:text="@string/volume_enable" android:textColor="#F1F7F6"

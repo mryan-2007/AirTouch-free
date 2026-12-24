@@ -6,6 +6,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val prepareLicense by tasks.registering(Copy::class) {
+    from(rootProject.file("LICENSE"))
+    into(layout.buildDirectory.dir("generated/licenseAssets"))
+}
+
 android {
     namespace = "dev.gestureos"
     compileSdk = 35
@@ -15,9 +20,9 @@ android {
         applicationId = "dev.gestureos"
         minSdk = 33
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.6.2"
-        // Target the tablet's ARM variants; this MediaPipe version has no x86_64 native binary.
+        versionCode = 14
+        versionName = "0.2.0"
+        // Keep both supported ARM architectures.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     compileOptions {
@@ -39,6 +44,7 @@ android {
         disable += "ChromeOsAbiSupport"
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/modelAssets"))
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/licenseAssets"))
 }
 
 // The model is fetched at BUILD time, verified, and bundled in the APK. No runtime network.
@@ -71,7 +77,7 @@ val prepareHandModel by tasks.registering {
         }
     }
 }
-tasks.named("preBuild").configure { dependsOn(prepareHandModel) }
+tasks.named("preBuild").configure { dependsOn(prepareHandModel, prepareLicense) }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
@@ -82,6 +88,7 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$cameraX")
     implementation("androidx.camera:camera-lifecycle:$cameraX")
     implementation("androidx.camera:camera-view:$cameraX")
-    implementation("com.google.mediapipe:tasks-vision:0.10.21")
+    // 0.10.21 has 4 KiB ELF alignment and cannot load on Android 15 with 16 KiB pages.
+    implementation("com.google.mediapipe:tasks-vision:0.10.26.1")
     testImplementation("junit:junit:4.13.2")
 }

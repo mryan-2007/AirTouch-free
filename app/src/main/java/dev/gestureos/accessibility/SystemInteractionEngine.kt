@@ -2,6 +2,7 @@ package dev.gestureos.accessibility
 
 import dev.gestureos.cursor.CursorConfig
 import dev.gestureos.cursor.CursorPoint
+import dev.gestureos.cursor.PointerSample
 import dev.gestureos.cursor.CursorPose
 import dev.gestureos.cursor.CursorResult
 import dev.gestureos.cursor.CursorState
@@ -70,6 +71,23 @@ class SystemInteractionEngine(private val config: CursorConfig, motionConfig: Mo
         previousPose = MotionPose.NONE
         previousWrist = null
         latest = SystemInteractionUpdate(cursor = CursorResult(if (lost) CursorState.TRACKING_LOST else CursorState.IDLE))
+    }
+
+    /** Uncertain observations never enter the action machines. A fist may only clear the neutral latch. */
+    fun observe(frame: FrameAlignment, input: PointerSample, palm: CursorPoint?, at: Long, now: Long,
+                transportBusy: Boolean): SystemInteractionUpdate {
+        if (!input.actionable) {
+            if (input.motion != MotionPose.NEUTRAL || !input.pose.tracked) return interrupt()
+            return update(frame, input.pose.copy(pointing = false, pinchEligible = false), aim,
+                MotionPose.NEUTRAL, null, at, now, transportBusy)
+        }
+        return update(frame, input.pose, input.point, input.motion, palm, at, now, transportBusy)
+    }
+
+    /** Cancel all interaction immediately while the presentation layer holds the last aim. */
+    fun interrupt(): SystemInteractionUpdate {
+        invalidate(lost = true)
+        return latest
     }
 
     fun expire(nowMs: Long): SystemInteractionUpdate {
