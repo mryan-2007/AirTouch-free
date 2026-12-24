@@ -98,7 +98,7 @@ class GazeExercise(
                 isAllCaps = false
                 textSize = 12f
                 setOnClickListener { action() }
-            },LinearLayout.LayoutParams(0,LayoutParams.WRAP_CONTENT,1f))
+            },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
         }
         if (!validation) {
             button(R.string.gaze_retry) { fit.retry() }
