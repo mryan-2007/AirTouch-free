@@ -1,11 +1,11 @@
 # AirTouch
 
-AirTouch **0.3.0** is a fork of [GestureControl](https://github.com/Git-Frk/GestureControl).
+AirTouch **0.4.0** is a fork of [GestureControl](https://github.com/Git-Frk/GestureControl).
 The [MIT license](LICENSE) and Franky George’s original copyright notice are preserved.
 
 [Build and install](docs/BUILD_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Calibration and winks](docs/PHASE_2.md) · [Phase 1 audit](docs/PHASE_1_REPORT.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md)
 
-AirTouch lets you control an Android tablet or phone with hand gestures
+AirTouch lets you control an Android tablet or phone with hand gestures or calibrated eye movements
 picked up by its front camera. Upstream developed and tested the original app using a wall-mounted
 Nokia T20, operated from around **60–90 cm** away.
 
@@ -28,6 +28,12 @@ For optional wink clicks, complete **Eye Calibration**, verify your right eye,
 then choose **Control Modes → Hand + Wink** and enable the in-app cursor.
 **Combined** also accepts pinch. **Eye Preview** is a diagnostic view.
 See [calibration, gesture safety and the device checklist](docs/PHASE_2.md).
+
+For hands-free aiming, start the camera and choose **Eye Control Settings**.
+Follow the dots on the display, save the fit, then test on new targets.
+Select **Eye Control** and explicitly enable the desired cursor on Home.
+The [gaze guide](docs/PHASE_3.md) covers Direct Gaze, Relative Eye Mouse,
+right winks, drift correction and physical validation.
 
 ## Gestures
 
@@ -64,7 +70,7 @@ require a different working distance or adjustments to the existing tuning contr
 ## Build and install
 
 For the debug APK, open [AirTouch Android](https://github.com/mryan-2007/AirTouch-free/actions/workflows/android.yml)
-and choose a successful AirTouch run. Download **AirTouch-v0.3.0-debug.apk** from
+and choose a successful AirTouch run. Download **AirTouch-v0.4.0-debug.apk** from
 **Artifacts** within seven days. See the [build guide](docs/BUILD_GUIDE.md) for
 manual runs, local JDK 17 and SDK 35 setup, signature checks and installation.
 
@@ -90,6 +96,6 @@ camera** in the app or **Stop tracking** in the notification to finish.
 
 ## Scope
 
-Phase 2 adds offline eye measurements and optional wink actions to the [Phase 1C cursor](docs/PHASE_1C.md). Gaze positioning, drag and drop
+Phase 3 adds experimental calibrated gaze pointing to the existing hand and wink controls. Drag and drop
 and multi-touch are [future work](docs/DEVELOPMENT_ROADMAP.md). See the
 [validation record and privacy review](docs/PHASE_1_REPORT.md) before testing.

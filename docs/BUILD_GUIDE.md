@@ -1,4 +1,4 @@
-# Build, install and validate AirTouch 0.3.0
+# Build, install and validate AirTouch 0.4.0
 
 ## GitHub Actions
 
@@ -11,10 +11,10 @@ the default branch.
 1. Open **Actions → AirTouch Android → Run workflow**, select the branch and
    run it, or open the run for the relevant commit.
 2. Check that the run succeeded and that its commit is the intended revision.
-   Sign in and download **AirTouch-v0.3.0-debug.apk** from **Artifacts** within
+   Sign in and download **AirTouch-v0.4.0-debug.apk** from **Artifacts** within
    seven days. The workflow uploads the APK directly. Compare its SHA-256 with
-   the job summary using `sha256sum AirTouch-v0.3.0-debug.apk` on Linux or
-   `shasum -a 256 AirTouch-v0.3.0-debug.apk` on macOS.
+   the job summary using `sha256sum AirTouch-v0.4.0-debug.apk` on Linux or
+   `shasum -a 256 AirTouch-v0.4.0-debug.apk` on macOS.
 3. If a check fails, inspect the failed step and **android-diagnostics**.
    The archive includes available Gradle and verification logs, test XML,
    reports and manifest merger logs. Early setup failures may have only the
@@ -56,7 +56,7 @@ chmod +x gradlew
 ./gradlew --version
 ./gradlew --no-daemon assembleDebug test lint
 python3 scripts/verify_apk.py app/build/outputs/apk/debug/app-debug.apk
-cp app/build/outputs/apk/debug/app-debug.apk AirTouch-v0.3.0-debug.apk
+cp app/build/outputs/apk/debug/app-debug.apk AirTouch-v0.4.0-debug.apk
 ```
 
 Gradle uses 8.11.1, AGP 8.9.2 and Kotlin 2.1.20. The first build needs
@@ -80,7 +80,7 @@ enable USB debugging, authorize a single test device and run the following.
 
 ```bash
 adb devices -l
-adb -d install -r AirTouch-v0.3.0-debug.apk
+adb -d install -r AirTouch-v0.4.0-debug.apk
 adb -d shell am start -n dev.gestureos/.MainActivity
 ```
 
@@ -92,7 +92,7 @@ old app erases its settings. Debug builds are for testing only.
 
 ## Test procedure
 
-See the [Phase 2 calibration and device checklist](PHASE_2.md) for the new cursor.
+See the [gaze acceptance checklist](PHASE_3.md) and the [hand and wink checks](PHASE_2.md).
 
 - Run `./gradlew --no-daemon :app:testDebugUnitTest` for rapid feedback.
   Run `./gradlew --no-daemon :app:lintDebug` for debug lint. The full

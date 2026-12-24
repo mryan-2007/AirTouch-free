@@ -16,12 +16,13 @@ on Android 15. Collect per-mode timing summaries, misses and unintended actions
 with ordinary blinks, glasses, head movement and mixed gestures. Include
 battery and thermal checks on a sustained run. Keep images out of test reports.
 
-## Phase 3 research
+## Phase 3 evaluation
 
-Use the existing shared worker and eye measurements for a separate local gaze
-experiment. Establish a per-user, orientation-specific mapping and measure
-held-out target errors, drift and fatigue. Check confidence and calibration
-expiry before considering system gaze actions. Continue to use one action owner
-and keep the emergency stop independent of recognition.
+Run the [gaze acceptance exercise](PHASE_3.md) at normal phone distance in
+each orientation. Compare direct and relative targeting with and without
+glasses and after sustained use. Record held-out errors, false activations,
+jitter, recovery and CPU/GPU timings. Prioritize corrections supported by
+these measurements. Check drift across sessions before considering a longer
+calibration lifetime or less conservative action thresholds.
 
 Drag and drop, multi-touch and other gestures remain separate future work.
