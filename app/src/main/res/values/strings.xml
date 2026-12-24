@@ -180,8 +180,8 @@
     <string name="metrics_help">Timing in ms. Delivery estimates CameraX delay. Draw starts at analyzer entry. Percentiles cover up to 240 draws. −1 means unavailable. Copy includes numeric metrics only.</string>
     <string name="metrics_reset">Reset counters</string>
     <string name="metrics_copy">Copy numerical summary</string>
-    <string name="compare_gpu">Compare CPU and GPU at startup. Keep one hand visible. Controls pause during the trial.</string>
-    <string name="gpu_trial">Testing inference speed… Keep one hand in view.</string>
+    <string name="compare_gpu">Compare CPU and GPU at startup. Keep a hand visible in hand modes or one face visible in eye modes. Controls pause during the trial.</string>
+    <string name="gpu_trial">Testing inference speed… Stay in view.</string>
     <string name="battery">Battery Saver · 12 FPS</string>
     <string name="balanced_profile">Balanced · 24 FPS</string>
     <string name="performance">High Performance · 30 FPS</string>

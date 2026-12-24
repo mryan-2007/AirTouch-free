@@ -238,6 +238,10 @@ class CameraSession(
             val active = VisionSession.plan
             val mode = active.mode
             if (plan !== active) {
+                if (config.compareGpu && plan?.mode?.usesHand != mode.usesHand) {
+                    faceTracker?.close()
+                    faceTracker = null
+                }
                 plan = active
                 schedule = FaceSchedule()
                 smoother = LandmarkSmoother(config)
@@ -280,10 +284,12 @@ class CameraSession(
             } else HandResult(emptyList(),0f,null,"CPU",false)
             val face = if (mode.usesFace && !result.transitioning &&
                 schedule.due(now,!mode.usesHand,hot,result.normalizedLandmarks.isNotEmpty())) {
-                val model = faceTracker ?: FaceTracker(appContext).also { faceTracker = it }
+                val model = faceTracker ?: FaceTracker(appContext,config.compareGpu && !mode.usesHand).also { faceTracker = it }
                 model.detect(pixels,width,height,now).also {
-                    schedule.cost(it.costMs + result.inferenceMs)
-                    faceCount++
+                    if (it.count >= 0) {
+                        schedule.cost(it.costMs + result.inferenceMs)
+                        faceCount++
+                    }
                 }
             } else null
             val detected = SystemClock.elapsedRealtimeNanos()
@@ -292,9 +298,10 @@ class CameraSession(
                 else { patches.reset(); null }
             val complete = normalized.size == 21 && normalized.all { it.isFinite() && it.x in 0f..1f && it.y in 0f..1f }
             val geometry = if (complete) isotropicLandmarks(normalized, width, height) else emptyList()
-            val raw = classifier.classify(geometry)
-            val smoothed = smoother.apply(geometry, now)
-            val recognition = stateMachine.update(classifier.classify(smoothed), now)
+            val raw = if (mode.usesHand) classifier.classify(geometry) else Gesture.NO_HAND
+            val recognition = if (mode.usesHand) {
+                stateMachine.update(classifier.classify(smoother.apply(geometry,now)),now)
+            } else Recognition(Gesture.NO_HAND,dev.gestureos.recognition.RecognitionState.NO_HAND)
             val end = SystemClock.uptimeMillis()
             analyzed++
             if (mode.usesHand) fpsCount++
@@ -309,7 +316,9 @@ class CameraSession(
             val frame = TrackingFrame(normalized, sourceTransform, captureOrientation.imageRotation, width, height, raw,
                 recognition, result.inferenceMs, (done - start) / 1_000_000f,
                 processedFps, throttleSkips, now, sessionGeneration, captureOrientation.generation,
-                captureOrientation.displayRotation, result.side, patch, result.delegate, result.transitioning,
+                captureOrientation.displayRotation, result.side, patch,
+                if (mode.usesHand) result.delegate else faceTracker?.delegate?.name ?: "CPU",
+                result.transitioning || faceTracker?.comparing == true,
                 meter.fps, (prepared - start) / 1_000_000f, (done - detected) / 1_000_000f,
                 maxOf(throttleSkips, meter.count - analyzed) + replaced.get(), delay, active, face, faceFps, analyzed)
             // At most one posted delivery. An overloaded UI never replays old gesture frames.
