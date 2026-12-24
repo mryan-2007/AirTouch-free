@@ -49,8 +49,12 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
         set(value) { field = value; updateTargets() }
     var guide: CursorPoint? = null
         set(value) { field = value; updateTargets() }
+    var eyePreview = false
+        set(value) { if (field != value) { field = value; updateTargets() } }
+    var irisMotion: CursorPoint? = null
+        set(value) { field = value; invalidate() }
     private fun updateTargets() {
-        targets.forEach { it.visibility = if (precision || guide != null) INVISIBLE else VISIBLE }
+        targets.forEach { it.visibility = if (eyePreview || precision || guide != null) INVISIBLE else VISIBLE }
         invalidate()
     }
 
@@ -97,6 +101,24 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
+        if (eyePreview) {
+            val cx = width / 2f
+            val cy = height / 2f
+            paint.style = Paint.Style.FILL
+            paint.strokeWidth = density
+            paint.color = Color.GRAY
+            canvas.drawLine(inset,cy,width-inset,cy,paint)
+            canvas.drawLine(cx,inset,cx,height-inset,paint)
+            paint.textSize = 12*density
+            paint.color = Color.WHITE
+            canvas.drawText(context.getString(R.string.iris_view),inset,1.4f*inset,paint)
+            irisMotion?.let {
+                paint.color = Color.CYAN
+                canvas.drawCircle(cx - (cx-inset)*(it.x*4).coerceIn(-1f,1f),
+                    cy + (cy-inset)*(it.y*6).coerceIn(-1f,1f),5*density,paint)
+            }
+            return
+        }
         val dots = guide?.let { listOf(it) } ?: if (precision) edgeTargets else emptyList()
         for (dot in dots) {
             val x = inset + dot.x * (width - 2*inset)

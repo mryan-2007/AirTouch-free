@@ -196,7 +196,7 @@ class CursorUiController(
         resetTracking()
     }
 
-    private fun showTuning() {
+    fun showTuning(config: CursorConfig = this.config) {
         disable()
         onTuning()
         val content = LinearLayout(activity).apply {

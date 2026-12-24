@@ -91,4 +91,5 @@
     <string name="performance_help">Hand Only skips face tracking. Combined modes share one camera and schedule face checks according to workload. Start with Balanced. Compare modes after warm-up using Diagnostics.</string>
     <string name="input_mode_label">Active input · %1$s</string>
     <string name="practice_only">Eye Preview is display only. Choose a hand mode to enable controls.</string>
+    <string name="iris_view">Iris movement</string>
 </resources>

@@ -18,7 +18,8 @@ import kotlin.math.pow
 /** Edits a draft. Saving is explicit, even after completing the guided exercise. */
 @androidx.annotation.OptIn(TransformExperimental::class)
 class HandPanel(private val panel: SettingsPanel, private val binding: ActivityMainBinding,
-                private val save: (CursorConfig) -> Unit, private val home: () -> Unit) {
+                private val save: (CursorConfig) -> Unit, private val home: () -> Unit,
+                private val advanced: (CursorConfig) -> Unit) {
     private val activity = panel.activity
     private val sliders = mutableListOf<(Float) -> Unit>()
     private var draft = CursorSettings.load(activity)
@@ -136,7 +137,7 @@ class HandPanel(private val panel: SettingsPanel, private val binding: ActivityM
         panel.button(R.string.export_profile) { export.launch("AirTouch-" + CursorSettings.orientation(activity) + ".txt") }
         panel.button(R.string.import_profile) { load.launch(arrayOf("text/plain","application/octet-stream")) }
         panel.button(R.string.save_profile) { save(draft); home() }
-        panel.button(R.string.advanced) { save(draft); home(); binding.cursorTune.performClick() }
+        panel.button(R.string.advanced) { home(); advanced(draft) }
         panel.button(R.string.back_home) { home() }
         binding.overlay.onEdit = { edit(draft.copy(region = it)) }
     }

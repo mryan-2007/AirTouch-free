@@ -25,6 +25,7 @@ object SessionStats {
     }
     private val handTimes = Samples()
     private val faceTimes = Samples()
+    private val comparisons = mutableMapOf<InputMode,String>()
     private var mode = InputMode.HAND
     private var faceFps = 0f
     private var faceTime = -1f
@@ -52,7 +53,7 @@ object SessionStats {
     private var lastFrame = -1L
 
     fun reset(newCamera: Boolean = false) {
-        if (newCamera) total = 0
+        if (newCamera) { total = 0; comparisons.clear() }
         handTimes.n = 0
         faceTimes.n = 0
         faceTime = -1f
@@ -79,11 +80,12 @@ object SessionStats {
 
     fun frame(frame: TrackingFrame) {
         if (mode != frame.plan.mode) {
+            if (lastFrame >= 0) comparisons[mode] = summary(numeric = true)
             mode = frame.plan.mode
             reset()
         }
         if (mode.usesHand && !frame.comparing) handTimes.add(frame.inferenceMs)
-        frame.face?.let { faceTime = it.costMs; faceTimes.add(faceTime) }
+        frame.face?.takeIf { it.count >= 0 }?.let { faceTime = it.costMs; faceTimes.add(faceTime) }
         faceFps = frame.faceFps
         camera = frame.cameraFps
         inference = frame.processedFps
@@ -147,6 +149,10 @@ object SessionStats {
             handTimes.percentile(50), handTimes.percentile(95), delivery, prep, detect, gesture + dispatch,
             if (count == 0) -1L else latency[(count - 1) % latency.size], percentile(50), percentile(95), n,
             total - base, losses, losses * 60000f / (now - started).coerceAtLeast(1), recovery, (now - started) / 1000)
-        return if (numeric) values else "$mode · $delegate${if (trial) " (trial)" else ""} · $source · $state · $reason\n$values"
+        if (numeric) return values
+        val active = "$mode · $delegate${if (trial) " (trial)" else ""} · $source · $state · $reason\n$values"
+        return active + comparisons.filterKeys { it != mode }.entries.joinToString("") {
+            "\n\n${it.key}\n${it.value}"
+        }
     }
 }

@@ -12,7 +12,7 @@
             <TextView android:id="@+id/cameraStatus" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:text="@string/camera_off" android:textColor="#B4C5CF" android:textSize="13sp" />
     <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textSize="13sp" android:textColor="#75E4BD" android:maxLines="2" android:layout_marginBottom="4dp" />
+        android:textSize="13sp" android:textColor="#75E4BD" android:minLines="2" android:maxLines="2" android:layout_marginBottom="4dp" />
     <GridLayout android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:columnCount="2" android:rowCount="1">
     <FrameLayout android:layout_width="0dp" android:layout_height="match_parent"

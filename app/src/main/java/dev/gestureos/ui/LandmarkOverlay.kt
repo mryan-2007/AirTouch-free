@@ -73,7 +73,7 @@ class LandmarkOverlay(context: Context, attrs: AttributeSet? = null) : View(cont
 
     fun setActiveRegion(region: CursorRect?) { activeRegion = region; invalidate() }
 
-    fun clear() { eyes = emptyList(); activeRegion = null; show(FloatArray(0)) }
+    fun clear() { eyes = emptyList(); activeRegion = null; travel = null; imageBounds = null; show(FloatArray(0)) }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)

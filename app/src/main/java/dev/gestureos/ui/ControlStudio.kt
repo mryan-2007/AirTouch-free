@@ -26,7 +26,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
     private val names = activity.resources.getStringArray(R.array.input_names)
     private val instructions = activity.resources.getStringArray(R.array.eye_steps)
     private val panel = SettingsPanel(activity,b.studio)
-    private val hand = HandPanel(panel,b,cursor::applyConfig,::home)
+    private val hand = HandPanel(panel,b,cursor::applyConfig,::home,cursor::showTuning)
     private var page = Page.HOME
     private var eyeFit: EyeCalibration? = null
     private var eyeStatus: TextView? = null
@@ -55,6 +55,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
     private fun message(id: Int) = Toast.makeText(activity,id,Toast.LENGTH_LONG).show()
     private fun summary() {
         val mode = VisionSession.plan.mode
+        b.cursorArea.eyePreview = mode == InputMode.EYE_PREVIEW
         val profile = if (CursorSettings.saved(activity,"active") == null) R.string.default_profile else R.string.hand_profile
         val handLabel = if (!mode.usesHand) "—" else if (handSeen) "✓" else "…"
         val faceLabel = if (!mode.usesFace) "—" else if (reliable) "✓" else "…"
@@ -138,6 +139,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
             VisionSession.select(activity,InputMode.EYE_PREVIEW)
             eyeFit = EyeCalibration()
             eyeStatus?.text = instructions.first()
+            summary()
         }
         eyeStatus = panel.label(if (ready == null) R.string.uncalibrated else R.string.calibrated)
         eyeDiagnostics()
@@ -201,6 +203,7 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
         reliable = false
         handSeen = false
         faceAt = -1
+        b.cursorArea.irisMotion = null
         b.overlay.clear()
         summary()
     }
@@ -214,6 +217,9 @@ class ControlStudio(private val activity: ComponentActivity, private val b: Acti
             faceAt = sample.at
             val f = sample.face
             reliable = sample.count == 1 && f?.safe == true && now-faceAt in 0..200
+            if (b.cursorArea.eyePreview) b.cursorArea.irisMotion =
+                if (reliable && f != null && maxOf(f.right.blink,f.left.blink) < 0.45f)
+                    CursorPoint((f.right.horizontal+f.left.horizontal)/2,(f.right.vertical+f.left.vertical)/2) else null
             if (now-faceAt in 0..200) eyeFit?.add(sample) else eyeFit?.interrupt()
             if (projection != null && overlay) {
                 b.overlay.eyes(f) { x,y -> projection.transform.map(CursorPoint(x*frame.width,y*frame.height)) }
