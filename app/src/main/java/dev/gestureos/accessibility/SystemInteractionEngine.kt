@@ -72,6 +72,12 @@ class SystemInteractionEngine(private val config: CursorConfig, motionConfig: Mo
         latest = SystemInteractionUpdate(cursor = CursorResult(if (lost) CursorState.TRACKING_LOST else CursorState.IDLE))
     }
 
+    /** Cancel all interaction immediately while the presentation layer holds the last aim. */
+    fun interrupt(): SystemInteractionUpdate {
+        invalidate(lost = true)
+        return latest
+    }
+
     fun expire(nowMs: Long): SystemInteractionUpdate {
         if (lastFrameAt?.let { nowMs - it > config.maxFrameAgeMs } == true) invalidate(lost = true)
         return latest.copy(request = null)
