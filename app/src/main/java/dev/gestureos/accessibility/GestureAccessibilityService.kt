@@ -29,11 +29,17 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import dev.gestureos.R
-import dev.gestureos.BuildConfig
+import dev.gestureos.face.HybridControl
+import dev.gestureos.face.InputMode
+import dev.gestureos.gaze.*
+import dev.gestureos.face.VisionSession
+import dev.gestureos.face.Decision
+import dev.gestureos.service.SessionStats
+import dev.gestureos.cursor.PointerSample
 import dev.gestureos.camera.TrackingFrame
 import dev.gestureos.cursor.CursorConfig
 import dev.gestureos.cursor.CursorPoint
-import dev.gestureos.cursor.CursorPoseDetector
+import dev.gestureos.cursor.PointerTracker
 import dev.gestureos.cursor.CursorRect
 import dev.gestureos.cursor.CursorSettings
 import dev.gestureos.interaction.ControlRequirements
@@ -41,12 +47,11 @@ import dev.gestureos.interaction.InteractionMode
 import dev.gestureos.interaction.InteractionModes
 import dev.gestureos.interaction.SystemAction
 import dev.gestureos.motion.MotionConfig
-import dev.gestureos.motion.MotionPoseDetector
+import dev.gestureos.motion.MotionPose
 import dev.gestureos.motion.MotionSettings
 import dev.gestureos.motion.MotionState
 import dev.gestureos.motion.NavigationRejection
 import dev.gestureos.recognition.RecognitionSettings
-import dev.gestureos.recognition.isotropicLandmarks
 import dev.gestureos.service.TrackingPhase
 import dev.gestureos.service.TrackingStore
 
@@ -66,11 +71,14 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
     private var area: DisplayArea? = null
     private var config = CursorConfig()
     private var mapper = DisplayCursorMapper(config)
-    private var detector = CursorPoseDetector()
+    private var pointer = PointerTracker(config)
+    private var hybrid = HybridControl(config,VisionSession.plan)
+    private var decision = Decision()
+    private var gaze: GazeCursorProvider? = null
+    private var gazeState = GazeStatus.LOST
     private var engine: SystemInteractionEngine? = null
     private val dispatchGuard = DispatchGuard()
     private var motionConfig = MotionConfig()
-    private var motionDetector = MotionPoseDetector()
     private var activatedAt = 0L
     private var initialized = false
     private var latest = SystemInteractionUpdate()
@@ -78,7 +86,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
     private var lastMetricAt = 0L
     private var drawLatency: Long? = null
     private var feedbackUntil = 0L
-    private var lastPoseDiagnosticAt = 0L
+    private var lastStatusAt = 0L
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (!unlocked()) disarm(getString(R.string.system_locked))
@@ -97,13 +105,29 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
                 disarm(getString(R.string.system_dispatch_timeout))
                 return
             }
-            val expired = active.expire(now)
-            if (initialized && expired != latest) render(expired, null)
-            overlay?.invalidate()
-            if (SystemCursorStore.current.overlayVisible != (overlay?.pointerVisible == true)) {
-                publish(getString(R.string.system_active))
+            if (gaze != null) {
+                val expired = active.expire(now)
+                if (expired != latest) {
+                    gaze?.interrupt()
+                    decision = Decision()
+                    render(expired,null)
+                }
+                handler.postDelayed(this,50)
+                return
             }
-            handler.postDelayed(this, 100)
+            val previous = pointer.sample
+            val current = pointer.expire(now)
+            val expired = if (previous != current) {
+                hybrid.interrupt()
+                decision = Decision()
+                SessionStats.pointer(current)
+                active.interrupt()
+            } else active.expire(now)
+            if (initialized && (expired != latest || previous != current)) render(expired, null)
+            if (SystemCursorStore.current.overlayVisible != (overlay?.pointerVisible == true)) {
+                publish(getString(if (gaze != null) R.string.gaze_active else R.string.system_active))
+            }
+            handler.postDelayed(this, 50)
         }
     }
 
@@ -155,23 +179,30 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
             disarm(getString(R.string.system_prerequisites_lost))
             return
         }
+        gaze = GazeStore(this).provider()
+        if (VisionSession.plan.mode == InputMode.EYE_PREVIEW ||
+            VisionSession.plan.mode == InputMode.EYE_CONTROL && gaze?.settings?.visible != true) {
+            disarm(getString(R.string.need_gaze))
+            return
+        }
         activatedAt = SystemClock.uptimeMillis()
         initialized = false
         config = CursorSettings.load(this)
         mapper = DisplayCursorMapper(config)
         val recognition = RecognitionSettings.load(this)
-        detector = CursorPoseDetector(recognition)
-        motionDetector = MotionPoseDetector(recognition, config.pinchRelease)
+        pointer = PointerTracker(config, recognition)
+        hybrid = HybridControl(config,VisionSession.plan)
+        decision = Decision()
         motionConfig = MotionSettings.load(this)
         engine = SystemInteractionEngine(config, motionConfig)
         latest = SystemInteractionUpdate()
         drawLatency = null
         feedbackUntil = 0L
         val view = SystemCursorOverlay(this).apply {
+            gazeStyle = gaze?.settings
             onGeometryChanged = { updateArea() }
             onCursorDraw = { latency ->
                 drawLatency = latency
-                publish(getString(R.string.system_active))
             }
         }
         overlay = view
@@ -183,7 +214,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
                 gravity = Gravity.TOP or Gravity.START
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
                 setFitInsetsTypes(0)
-                title = "GestureOS virtual cursor"
+                title = getString(R.string.cursor_window_title)
             }
             windows.addView(view, params)
             overlayAdded = true
@@ -219,7 +250,6 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
     }
 
     private fun onFrame(frame: TrackingFrame) {
-        logPoseDiagnostics(frame)
         if (InteractionModes.current != InteractionMode.SYSTEM_CURSOR) return
         if (!requirements().permits(InteractionMode.SYSTEM_CURSOR)) {
             disarm(getString(R.string.system_prerequisites_lost))
@@ -238,41 +268,44 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
             if (frame.observedAtMs < activatedAt || now - frame.observedAtMs > config.maxFrameAgeMs) return
             initialized = active.enable(alignment, display.rotation, activatedAt, requirements())
         }
-        val valid = frame.landmarks.size == 21 && frame.landmarks.all { it.isFinite() && it.x in 0f..1f && it.y in 0f..1f }
-        val hand = if (valid) isotropicLandmarks(frame.landmarks, frame.width, frame.height) else emptyList()
-        val pose = detector.detect(hand)
-        val motionPose = motionDetector.detect(hand)
-        val palm = if (valid) {
+        val start = SystemClock.elapsedRealtimeNanos()
+        if (frame.plan !== VisionSession.plan || !initialized) return
+        if (frame.plan.mode == InputMode.EYE_CONTROL) {
+            val value = gaze?.update(frame.face,now) ?: return
+            decision = value.decision
+            gazeState = value.status
+            val update = active.observeGaze(alignment,value,frame.observedAtMs,now,dispatchGuard.busy)
+            SessionStats.gaze(value,SystemClock.elapsedRealtimeNanos()-start)
+            if (!active.enabled) {
+                disarm(getString(R.string.system_geometry_changed))
+                return
+            }
+            render(update,frame.observedAtMs)
+            update.request?.let { dispatch(active,it,display) }
+            return
+        }
+        val input = pointer.update(frame.landmarks, frame.width, frame.height, frame.observedAtMs, now, frame.patch, frame.side)
+        if (frame.plan !== VisionSession.plan) return
+        val previousLock = decision.lock
+        decision = hybrid.update(input,frame.face,frame.observedAtMs,now)
+        if (previousLock != null && decision.lock == null && input.actionable) {
+            pointer.resumeFrom(previousLock)
+            decision = decision.copy(allowed = false)
+        }
+        val motion = input.motion
+        val palm = if (input.actionable && (motion == MotionPose.SCROLL || motion == MotionPose.NAVIGATION)) {
             val bases = listOf(0, 5, 9, 13, 17).map { frame.landmarks[it] }
             mapper.mapMotion(CursorPoint(bases.sumOf { it.x.toDouble() }.toFloat() / bases.size,
                 bases.sumOf { it.y.toDouble() }.toFloat() / bases.size), frame.displayRotation, display.rotation)
         } else null
-        val mapped = if (valid) mapper.map(CursorPoint(frame.landmarks[8].x, frame.landmarks[8].y), frame.displayRotation, display.rotation) else null
-        val update = active.update(alignment, pose, mapped, motionPose, palm,
-            frame.observedAtMs, now, dispatchGuard.busy)
+        val update = active.observe(alignment, input, palm, frame.observedAtMs, now, dispatchGuard.busy, decision)
+        SessionStats.pointer(input, SystemClock.elapsedRealtimeNanos() - start)
         if (!active.enabled) {
             disarm(getString(R.string.system_geometry_changed))
             return
         }
         render(update, frame.observedAtMs)
-        update.request?.let { dispatch(active, it, display) }
-    }
-
-    private fun logPoseDiagnostics(frame: TrackingFrame) {
-        val now = SystemClock.uptimeMillis()
-        if (!BuildConfig.DEBUG || !TrackingStore.uiVisible || now - lastPoseDiagnosticAt < 1000) return
-        lastPoseDiagnosticAt = now
-        val cursorConfig = CursorSettings.load(this)
-        val poseDetector = MotionPoseDetector(RecognitionSettings.load(this), cursorConfig.pinchRelease)
-        val hand = isotropicLandmarks(frame.landmarks, frame.width, frame.height)
-        val inImage = frame.landmarks.size == 21 && frame.landmarks.all { it.isFinite() && it.x in 0f..1f && it.y in 0f..1f }
-        val inRegion = if (inImage) {
-            val bases = listOf(0, 5, 9, 13, 17).map { frame.landmarks[it] }
-            val centre = CursorPoint(bases.sumOf { it.x.toDouble() }.toFloat() / bases.size,
-                bases.sumOf { it.y.toDouble() }.toFloat() / bases.size)
-            DisplayCursorMapper(cursorConfig).mapMotion(centre, frame.displayRotation, frame.displayRotation) != null
-        } else false
-        Log.d(TAG, "Pose sample kind=${poseDetector.detect(hand)} inImage=$inImage inRegion=$inRegion ${poseDetector.describe(hand)}")
+        if (input.actionable) update.request?.let { dispatch(active, it, display) }
     }
 
     private fun dispatch(active: SystemInteractionEngine, request: SystemActionRequest, display: DisplayArea) {
@@ -316,10 +349,14 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
             } else {
                 val point = checkNotNull(display.toDisplay(request.position))
                 path.moveTo(point.x, point.y)
-                1L
+                if (request.action == SystemAction.LONG_PRESS) 750L else 40L
             }
-            val gesture = GestureDescription.Builder().setDisplayId(display.displayId).addStroke(
-                GestureDescription.StrokeDescription(path, 0, duration)).build()
+            val builder = GestureDescription.Builder().setDisplayId(display.displayId).addStroke(
+                GestureDescription.StrokeDescription(path, 0, duration))
+            if (request.action == SystemAction.DOUBLE_TAP) {
+                builder.addStroke(GestureDescription.StrokeDescription(path, 150, duration))
+            }
+            val gesture = builder.build()
             dispatchGesture(gesture, callback, handler)
         } catch (error: RuntimeException) {
             Log.e(TAG, "Gesture dispatch failed action=${request.action}", error)
@@ -345,7 +382,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
     private fun render(update: SystemInteractionUpdate, observedAtMs: Long?) {
         latest = update.copy(request = null)
         if (engine?.pending == null && dispatchGuard.busy) dispatchGuard.invalidate()
-        val result = update.cursor
+        val result = if (gaze != null) update.cursor else decision.visual(pointer.sample.visual(update.cursor))
         val motionActive = result.position == null && update.motion.state != MotionState.IDLE
         val normalized = if (motionActive) engine?.pending?.position ?: lastAim else result.position
         if (result.position != null) lastAim = result.position
@@ -357,14 +394,20 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
         if (state != lastReportedState || now - lastMetricAt >= 10_000) {
             lastReportedState = state
             lastMetricAt = now
-            Log.d(TAG, "Interaction state=$state position=$position travel=${update.motion.travel} movementMs=${update.motion.movementMs} latencyMs=$drawLatency")
+            Log.d(TAG, "Interaction state=$state latencyMs=$drawLatency")
         }
-        publish(getString(R.string.system_active))
+        if (now - lastStatusAt >= 150 || update.request != null) {
+            lastStatusAt = now
+            publish(getString(if (gaze != null) R.string.gaze_active else R.string.system_active))
+        }
     }
 
     private var lastAim: CursorPoint? = CursorPoint(0.5f, 0.5f)
 
     private fun interactionLabel(): String {
+        if (gaze != null && gazeState == GazeStatus.RECENTER) return getString(R.string.recenter_warning)
+        if (decision.paused) return getString(R.string.face_paused)
+        if (decision.lock != null && decision.action == null) return getString(R.string.wink_locked)
         if (latest.waitingForDispatch) return getString(R.string.system_waiting_dispatch)
         if (SystemClock.uptimeMillis() < feedbackUntil && engine?.lastAction != null) {
             return getString(R.string.system_action_feedback, actionLabel(engine?.lastAction), actionFeedback())
@@ -388,6 +431,8 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
     }
 
     private fun actionLabel(action: SystemAction?): String = when (action) {
+        SystemAction.DOUBLE_TAP -> getString(R.string.double_tap)
+        SystemAction.LONG_PRESS -> getString(R.string.long_press)
         SystemAction.TAP -> getString(R.string.action_tap)
         SystemAction.SWIPE_LEFT -> getString(R.string.action_swipe_left)
         SystemAction.SWIPE_RIGHT -> getString(R.string.action_swipe_right)
@@ -413,7 +458,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
 
     private fun publish(message: String) {
         SystemCursorStore.publish(SystemCursorStatus(connected, overlay?.pointerVisible == true,
-            overlay?.pointerPosition, latest.cursor.state, latest.cursor.progress,
+            overlay?.pointerPosition, if (gaze != null) latest.cursor.state else pointer.sample.visual(latest.cursor).state, latest.cursor.progress,
             engine?.tapOutcome ?: SystemCursorStore.current.outcome, drawLatency, message,
             interaction = interactionLabel(), action = actionLabel(engine?.lastAction),
             actionOutcome = engine?.outcome ?: SystemCursorStore.current.actionOutcome, actionFeedback = actionFeedback()))
@@ -427,6 +472,11 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
 
     private fun stopMode(message: String) {
         handler.removeCallbacks(watchdog)
+        gaze = null
+        pointer.reset()
+        hybrid.interrupt()
+        decision = Decision()
+        if (engine != null) SessionStats.pointer(PointerSample())
         engine?.disable()
         dispatchGuard.invalidate()
         latest = SystemInteractionUpdate()

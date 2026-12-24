@@ -1,0 +1,66 @@
+<resources>
+    <string name="gaze_mode">Eye Control</string>
+    <string name="gaze_help">Start the camera and hold your phone comfortably. Look at each dot on the display. Keep your head relaxed and steady. Use your usual glasses and avoid glare. The last center dot checks drift. Eye Calibration is separate and enables wink clicks. These exercises cannot send system actions.</string>
+    <string name="gaze_none">No gaze calibration for this rotation yet.</string>
+    <string name="need_gaze">Save a gaze calibration for this rotation and enable cursor visibility in Eye Control Settings.</string>
+    <string name="gaze_camera">Start the camera on Home and use AirTouch full screen.</string>
+    <string name="gaze_begin">Calibrate gaze · 9 targets</string>
+    <string name="gaze_more">Extended calibration · 13 targets</string>
+    <string name="gaze_quick">Recenter using one target</string>
+    <string name="gaze_score">Test accuracy and local wink selection</string>
+    <string name="gaze_enable">Select Eye Control and return home</string>
+    <string name="gaze_delete">Delete gaze calibration for this rotation?</string>
+    <string name="direct_gaze">Direct Gaze</string>
+    <string name="direct_help">Look at a target, wait for the pointer to settle and wink your right eye. Aim inside the display. Increase edge compensation for easier corner access.</string>
+    <string name="relative_gaze">Relative Eye Mouse</string>
+    <string name="relative_help">Look slightly away from the center in the direction you want to move. Return to the center to stop. Increase the neutral zone if the pointer drifts at rest.</string>
+    <string name="gaze_tuning">The test area previews adjustments without sending clicks. Apply saves this method. Switching methods, starting an exercise or selecting Eye Control also saves the draft. Presets replace these settings, keeping your gaze fit. Offsets shift the aim or neutral response. Head compensation applies only to a validated pose model. Higher wink sensitivity shortens the minimum closure time.</string>
+    <string name="gaze_visible">Show the cursor and allow calibrated clicks</string>
+    <string name="gaze_retry">Retry</string>
+    <string name="gaze_previous">Previous</string>
+    <string name="fit_tip">Rest your gaze on the green dot</string>
+    <string name="score_tip">Look at the dot. Wink once when settled.</string>
+    <plurals name="gaze_samples">
+        <item quantity="one">%1$d sample</item>
+        <item quantity="other">%1$d samples</item>
+    </plurals>
+    <string name="gaze_progress">%1$d / %2$d · %3$s · %4$s</string>
+    <string name="score_progress">%1$d / 9 · %2$s · %3$s\nLook at the dot. Wink once when settled.</string>
+    <string name="gaze_state">%1$s · %2$s</string>
+    <string name="gaze_fit">Held-out target RMS error %1$.1f%% of diagonal · %2$s\n%3$s</string>
+    <string name="gaze_fit_failed">Fit rejected. Check for glare, head motion or center drift. Keep looking at the displayed targets only. Your saved fit is unchanged.</string>
+    <string name="eye_fit">Eye geometry</string>
+    <string name="head_fit">Eye geometry + head pose</string>
+    <string name="gaze_poor">High error. Eye clicks disabled. Recalibrate or try relative motion.</string>
+    <string name="gaze_verify">Test on unseen targets before enabling system actions.</string>
+    <string name="recenter_warning">Return to your calibrated pose or recenter</string>
+    <string name="score_result">Error · median %1$.0f px · p95 %2$.0f px\nMedian absolute X %3$.0f px (%5$.1f%%) · Y %4$.0f px (%6$.1f%%)\nJitter %7$.0f px · median acquisition %8$d ms (−1 if none)\nAcquired %9$d / 9 · wink hits %10$d · off-target or extra taps %11$d\nSize · target → prediction · X/Y error in px</string>
+    <string name="score_row">%7$s · %1$.0f,%2$.0f → %3$.0f,%4$.0f · %5$+.0f,%6$+.0f</string>
+    <string name="score_help">These are cursor results on new targets. Large errors or frequent misses mean you should recalibrate or try Relative Eye Mouse before using system control.</string>
+    <string-array name="gaze_quality">
+        <item>Settle on the dot</item><item>Open both eyes</item><item>Hold steady</item><item>Sampling</item>
+    </string-array>
+    <string-array name="gaze_states">
+        <item>Tracking lost</item><item>Return to pose or recenter</item><item>Moving</item><item>Steady</item><item>Wink locked</item><item>Paused</item>
+    </string-array>
+    <string-array name="gaze_presets">
+        <item>Natural</item><item>Fast</item><item>Precision</item><item>High Sensitivity</item><item>Custom · reload saved</item>
+    </string-array>
+    <string-array name="gaze_colors">
+        <item>Sky blue · default</item><item>Amber</item><item>Pink</item>
+    </string-array>
+    <string-array name="gaze_sliders">
+        <item>Horizontal sensitivity ×</item><item>Vertical sensitivity ×</item>
+        <item>Horizontal offset %</item><item>Vertical offset %</item>
+        <item>Response speed ×</item><item>Gaze smoothing %</item>
+        <item>Stationary stabilization %</item><item>Neutral dead zone %</item>
+        <item>Maximum speed · screens per second</item><item>Edge compensation %</item>
+        <item>Head compensation %</item><item>Wink sensitivity ×</item><item>Cursor radius dp</item>
+    </string-array>
+    <string name="gaze_active">Eye Control is on. Hold the cursor steady and use a calibrated right wink to select.</string>
+    <string name="gaze_prompt">Aim at a target and wait for Steady. Wink right and reopen to select after Eye Calibration.</string>
+    <string name="gaze_summary">%1$s · Face %2$s\n%3$s</string>
+    <string name="gaze_system">%1$s · %2$s · analysis → draw %3$s ms\n%4$s</string>
+    <string name="gaze_ready">Gaze and winks calibrated</string>
+    <string name="need_winks">Movement only · complete Eye Calibration for clicks</string>
+</resources>

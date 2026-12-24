@@ -5,6 +5,7 @@ import androidx.camera.view.PreviewView
 import androidx.camera.view.TransformExperimental
 import androidx.camera.view.transform.CoordinateTransform
 import dev.gestureos.camera.TrackingFrame
+import dev.gestureos.camera.fromUprightCrop
 import dev.gestureos.cursor.CursorPoint
 import dev.gestureos.cursor.CursorRect
 import dev.gestureos.cursor.CursorTransform
@@ -29,6 +30,7 @@ data class PreviewProjection(val transform: CursorTransform, val visibleBounds: 
                 val values = FloatArray(9)
                 matrix.getValues(values)
                 val transform = CursorTransform(values[0], values[1], values[2], values[3], values[4], values[5])
+                    .fromUprightCrop(frame.width, frame.height, frame.sensorRotation)
                 transform.visibleBounds(frame.width.toFloat(), frame.height.toFloat(), preview.width.toFloat(), preview.height.toFloat())
                     ?.let { PreviewProjection(transform, it) }
             }.getOrNull()
