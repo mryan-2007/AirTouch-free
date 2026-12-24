@@ -11,7 +11,7 @@ from zipfile import ZIP_STORED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 PACKAGE = "dev.gestureos"
-MODEL = "hand_landmarker.task"
+MODELS = ("hand_landmarker.task", "face_landmarker.task")
 
 
 def require(condition, message):
@@ -22,8 +22,8 @@ def require(condition, message):
 def check_manifest(xml):
     manifest = ET.fromstring(xml)
     require(manifest.get("package") == PACKAGE, "Unexpected application ID")
-    require(manifest.get(ANDROID + "versionName") == "0.2.0", "Unexpected version name")
-    require(manifest.get(ANDROID + "versionCode") == "14", "Unexpected version code")
+    require(manifest.get(ANDROID + "versionName") == "0.3.0", "Unexpected version name")
+    require(manifest.get(ANDROID + "versionCode") == "15", "Unexpected version code")
     required = {"android.permission." + name for name in (
         "CAMERA", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_CAMERA",
         "POST_NOTIFICATIONS", "MODIFY_AUDIO_SETTINGS",
@@ -52,11 +52,13 @@ def check_arm64(name, data):
 
 
 def check_contents(apk):
-    prepared = ROOT / "app/build/generated/modelAssets" / MODEL
+    prepared = ROOT / "app/build/generated/modelAssets"
     with ZipFile(apk) as archive:
-        asset = archive.getinfo("assets/" + MODEL)
-        require(asset.compress_type == ZIP_STORED, f"{MODEL} is compressed")
-        require(archive.read(asset) == prepared.read_bytes(), f"{MODEL} differs from verified input")
+        for model in MODELS:
+            asset = archive.getinfo("assets/" + model)
+            require(asset.compress_type == ZIP_STORED, f"{model} is compressed")
+            require(archive.read(asset) == (prepared / model).read_bytes(), f"{model} differs from verified input")
+            print(f"Verified {model} ({asset.file_size} bytes)")
         require(archive.read("assets/LICENSE") == (ROOT / "LICENSE").read_bytes(),
                 "Upstream MIT notice changed")
         for abi in ("arm64-v8a", "armeabi-v7a"):
