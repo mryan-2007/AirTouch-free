@@ -22,7 +22,7 @@ class CursorPoseDetector(private val recognition: RecognitionConfig = Recognitio
         if (palm < 1e-5f || GestureClassifier.BONES.any { (a, b) -> hand[a].distance(hand[b]) < palm * 0.01f }) return CursorPose()
         // A stretched or collapsed tip can mimic a pinch or an extended finger.
         if (!plausibleSegments(hand) || hand[5].distance(hand[6]) / palm !in 0.10f..1.25f ||
-            hand[3].distance(hand[4]) / palm !in 0.04f..1.10f) return CursorPose()
+            hand[3].distance(hand[4]) / palm !in 0.04f..1.20f) return CursorPose()
         fun folded(mcp: Int) = jointAngle(hand[mcp], hand[mcp + 1], hand[mcp + 2]) <= recognition.foldedAngle ||
             jointAngle(hand[mcp + 1], hand[mcp + 2], hand[mcp + 3]) <= recognition.foldedAngle ||
             hand[mcp + 3].distance(hand[0]) < hand[mcp + 1].distance(hand[0]) * 0.95f
