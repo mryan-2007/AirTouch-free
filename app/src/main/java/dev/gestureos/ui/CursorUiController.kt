@@ -25,6 +25,10 @@ import dev.gestureos.cursor.Movement
 import dev.gestureos.cursor.PointerTracker
 import dev.gestureos.service.SessionStats
 import dev.gestureos.R
+import dev.gestureos.face.HybridControl
+import dev.gestureos.face.VisionSession
+import dev.gestureos.face.Decision
+import dev.gestureos.interaction.SystemAction
 import dev.gestureos.camera.TrackingFrame
 import dev.gestureos.cursor.CursorSettings
 import dev.gestureos.cursor.CursorConfig
@@ -49,6 +53,8 @@ class CursorUiController(
     private var pointer = PointerTracker(config)
     private var lastText = 0L
     private var lastLatency = 0L
+    private var hybrid = HybridControl(config,VisionSession.plan)
+    private var decision = Decision()
     private var enabled = false
     private var renderingEnabled = false
     private var enabledAt = 0L
@@ -108,6 +114,8 @@ class CursorUiController(
 
     fun resetTracking() {
         pointer.reset()
+        hybrid = HybridControl(config,VisionSession.plan)
+        decision = Decision()
         machine.reset()
         latencies.clear()
         lastState = null
@@ -122,6 +130,8 @@ class CursorUiController(
         val previous = pointer.sample
         val current = pointer.expire(nowMs)
         if (current != previous) {
+            hybrid.interrupt()
+            decision = Decision()
             SessionStats.pointer(current)
             render(current.visual(machine.suspendInteraction()))
         }
@@ -133,15 +143,27 @@ class CursorUiController(
         val now = SystemClock.uptimeMillis()
         val input = pointer.update(frame.landmarks, frame.width, frame.height,
             frame.observedAtMs, now, frame.patch, frame.side)
-        val click = if (input.actionable && input.motion == dev.gestureos.motion.MotionPose.NONE) {
+        if (frame.plan !== VisionSession.plan) return
+        val previousLock = decision.lock
+        decision = hybrid.update(input,frame.face,frame.observedAtMs,now)
+        if (previousLock != null && decision.lock == null && input.actionable) {
+            pointer.resumeFrom(previousLock)
+            decision = decision.copy(allowed = false)
+        }
+        val click = if (decision.allowed && decision.pinch && input.actionable && input.motion == dev.gestureos.motion.MotionPose.NONE) {
             machine.update(input.pose, input.point, frame.observedAtMs, now)
         } else machine.suspendInteraction()
-        val result = input.visual(click)
+        val display = if (decision.allowed && !decision.pinch && input.pose.pointing)
+            CursorResult(dev.gestureos.cursor.CursorState.POINTING, input.point) else click
+        val result = decision.visual(pointer.sample.visual(display))
         SessionStats.pointer(input, SystemClock.elapsedRealtimeNanos() - start)
         binding.overlay.setActiveRegion(if (config.movement == Movement.ABSOLUTE)
             projection?.visibleBounds?.region(config.activeRegion) else null)
         render(result, frame.observedAtMs)
-        if (result.clicked && result.position != null) {
+        if (decision.paused) binding.cursorFeedback.setText(R.string.face_paused)
+        else if (decision.action != null && decision.action != SystemAction.TAP) {
+            binding.cursorFeedback.text = activity.getString(R.string.practice_action, decision.action?.name)
+        } else if (result.clicked && result.position != null) {
             if (!binding.cursorArea.select(result.position)) {
                 binding.cursorFeedback.setText(R.string.cursor_missed)
                 Log.i("GestureOSCursor", "Confirmed pinch outside targets")
@@ -165,7 +187,7 @@ class CursorUiController(
         }
     }
 
-    private fun applyConfig(updated: CursorConfig) {
+    fun applyConfig(updated: CursorConfig) {
         config = updated
         machine = CursorStateMachine(config)
         pointer = PointerTracker(config, recognition)

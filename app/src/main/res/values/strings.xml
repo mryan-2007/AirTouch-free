@@ -198,4 +198,9 @@
     <string name="cursor_beta">One Euro speed response β (0–60)</string>
     <string name="cursor_derivative">Derivative cutoff (0.2–10 Hz)</string>
     <string name="cursor_grace">Interruption grace (50–200 ms, at most the hold duration)</string>
+    <string name="double_tap">Double tap</string>
+    <string name="long_press">Long press</string>
+    <string name="wink_locked">Wink · holding target</string>
+    <string name="face_paused">Paused · toggle cursor off and on to resume</string>
+    <string name="practice_action">Practice only · %1$s</string>
 </resources>

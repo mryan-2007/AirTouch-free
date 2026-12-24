@@ -85,6 +85,15 @@ class PointerTracker(private val config: CursorConfig, recognition: RecognitionC
         return sample
     }
 
+    /** Discard hand travel during a locked wink. Absolute mode catches up in bounded steps. */
+    fun resumeFrom(held: CursorPoint) {
+        position = held
+        relative.snap(held)
+        filter.reset()
+        recoveryAt = -1
+        sample = sample.copy(state = Tracking.RECOVERING, point = held)
+    }
+
     fun expire(now: Long): PointerSample {
         if (goodAt >= 0 && now - goodAt > config.persistenceMs) return disengage(true, Reason.INTERRUPTED)
         if (deliveredAt >= 0 && now - deliveredAt > silenceMs && sample.state == Tracking.TRACKING) {
