@@ -55,6 +55,7 @@ import java.util.concurrent.atomic.AtomicReference
 data class TrackingFrame(
     val landmarks: List<Point3>,
     val sourceTransform: OutputTransform,
+    val sensorRotation: Int,
     val width: Int,
     val height: Int,
     val rawGesture: Gesture,
@@ -305,7 +306,7 @@ class CameraSession(
                 fpsCount = 0
             }
             val done = SystemClock.elapsedRealtimeNanos()
-            val frame = TrackingFrame(normalized, sourceTransform, width, height, raw,
+            val frame = TrackingFrame(normalized, sourceTransform, captureOrientation.imageRotation, width, height, raw,
                 recognition, result.inferenceMs, (done - start) / 1_000_000f,
                 processedFps, throttleSkips, now, sessionGeneration, captureOrientation.generation,
                 captureOrientation.displayRotation, result.side, patch, result.delegate, result.transitioning,
