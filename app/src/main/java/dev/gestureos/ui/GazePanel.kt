@@ -76,8 +76,8 @@ class GazePanel(private val panel: SettingsPanel, private val b: ActivityMainBin
             }
         }
         exercise = active
-        activity.addContentView(active,ViewGroup.LayoutParams(-1,-1))
-        active.requestApplyInsets()
+        activity.addContentView(active.view,ViewGroup.LayoutParams(-1,-1))
+        active.view.requestApplyInsets()
     }
 
     private fun quality(model: GazeModel) = activity.getString(R.string.gaze_fit,100*model.error,

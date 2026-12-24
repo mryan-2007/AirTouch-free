@@ -20,8 +20,12 @@
     <string name="gaze_previous">Previous</string>
     <string name="fit_tip">Rest your gaze on the green dot</string>
     <string name="score_tip">Look at the dot. Wink once when settled.</string>
-    <string name="gaze_progress">%1$d / %2$d · %3$s · %4$d samples</string>
-    <string name="score_progress">%1$d / 9 · %2$d samples · %3$s\nLook at the dot. Wink once when settled.</string>
+    <plurals name="gaze_samples">
+        <item quantity="one">%1$d sample</item>
+        <item quantity="other">%1$d samples</item>
+    </plurals>
+    <string name="gaze_progress">%1$d / %2$d · %3$s · %4$s</string>
+    <string name="score_progress">%1$d / 9 · %2$s · %3$s\nLook at the dot. Wink once when settled.</string>
     <string name="gaze_state">%1$s · %2$s</string>
     <string name="gaze_fit">Held-out target RMS error %1$.1f%% of diagonal · %2$s\n%3$s</string>
     <string name="gaze_fit_failed">Fit rejected. Check for glare, head motion or center drift. Keep looking at the displayed targets only. Your saved fit is unchanged.</string>
