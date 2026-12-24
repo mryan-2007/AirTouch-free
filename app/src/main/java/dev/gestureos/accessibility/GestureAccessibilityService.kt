@@ -246,11 +246,7 @@ class GestureAccessibilityService : AccessibilityService(), LifecycleOwner, Disp
             mapper.mapMotion(CursorPoint(bases.sumOf { it.x.toDouble() }.toFloat() / bases.size,
                 bases.sumOf { it.y.toDouble() }.toFloat() / bases.size), frame.displayRotation, display.rotation)
         } else null
-        // The fist may reset navigation's neutral latch, but cannot arm a click.
-        val update = if (input.actionable || motion == MotionPose.NEUTRAL) {
-            active.update(alignment, input.pose, input.point ?: CursorPoint(0.5f, 0.5f), motion, palm,
-                frame.observedAtMs, now, dispatchGuard.busy)
-        } else active.interrupt()
+        val update = active.observe(alignment, input, palm, frame.observedAtMs, now, dispatchGuard.busy)
         SessionStats.pointer(input, SystemClock.elapsedRealtimeNanos() - start)
         if (!active.enabled) {
             disarm(getString(R.string.system_geometry_changed))

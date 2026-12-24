@@ -1,6 +1,8 @@
 package dev.gestureos.tracking
 
 import dev.gestureos.cursor.CursorPoint
+import dev.gestureos.cursor.CursorPoseDetector
+import dev.gestureos.recognition.isotropicLandmarks
 import dev.gestureos.recognition.Point3
 import java.nio.ByteBuffer
 import kotlin.math.abs
@@ -78,6 +80,7 @@ class TipPatchTracker {
         }
     }
 
+    private val detector = CursorPoseDetector()
     private val tip = Patch()
     private val joint = Patch()
     private var seedAt = -1L
@@ -93,7 +96,9 @@ class TipPatchTracker {
         last = at
         if (landmarks.isNotEmpty()) {
             seedAt = -1
-            if (landmarks.size == 21 && landmarks[7].distance(landmarks[8]) > 0.018f &&
+            if (landmarks.size == 21 && (5..8).all { landmarks[it].x in 0f..1f && landmarks[it].y in 0f..1f } &&
+                detector.reliableIndex(isotropicLandmarks(landmarks, w, h)) &&
+                landmarks[7].distance(landmarks[8]) > 0.018f &&
                 tip.start(rgba, w, h, landmarks[8]) && joint.start(rgba, w, h, landmarks[7])) {
                 seedAt = at
                 width = w

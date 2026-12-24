@@ -19,7 +19,7 @@ data class PointerSample(
     val pose: CursorPose = CursorPose(),
     val motion: MotionPose = MotionPose.NONE,
 ) {
-    val actionable get() = state == Tracking.TRACKING && source == Source.HAND
+    val actionable get() = state == Tracking.TRACKING && source == Source.HAND && pose.tracked
     fun visual(click: CursorResult): CursorResult = when {
         !actionable -> CursorResult(if (state == Tracking.DISENGAGED) CursorState.IDLE else CursorState.TRACKING_LOST, point)
         reason == Reason.MOTION -> click
@@ -29,6 +29,10 @@ data class PointerSample(
 
 /** Shared by preview and accessibility. Only complete, fresh hand observations reach actions. */
 class PointerTracker(private val config: CursorConfig, recognition: RecognitionConfig = RecognitionConfig()) {
+    // Custom caps down to 5 Hz can deliberately leave more than 150 ms between observations.
+    // An explicit miss still suspends actions immediately, at every cap.
+    private val silenceMs = maxOf(config.graceMs, 1000L / recognition.maxFps + 35L)
+        .coerceAtMost(config.persistenceMs)
     private val detector = CursorPoseDetector(recognition)
     private val motion = MotionPoseDetector(recognition, config.pinchRelease)
     private val filter = OneEuroFilter(config)
@@ -71,7 +75,9 @@ class PointerTracker(private val config: CursorConfig, recognition: RecognitionC
     private fun hold(now: Long, reason: Reason, patch: CursorPoint? = null, at: Long = now): PointerSample {
         recoveryAt = -1
         if (goodAt < 0 || now - goodAt > config.persistenceMs) return disengage(true, reason)
-        val flow = config.partialTracking && engaged && patch != null && patch.finite() &&
+        val canBridge = sample.source == Source.PATCH || sample.source == Source.INDEX ||
+            (sample.actionable && sample.pose.pointing && (sample.pose.pinchRatio ?: 0f) >= config.pinchRelease)
+        val flow = canBridge && config.partialTracking && engaged && patch != null && patch.finite() &&
             patch.x in 0f..1f && patch.y in 0f..1f && now - goodAt <= config.graceMs &&
             lastTip?.distance(patch)?.let { it <= 0.10f } == true
         if (flow) move(checkNotNull(patch), at)
@@ -81,7 +87,7 @@ class PointerTracker(private val config: CursorConfig, recognition: RecognitionC
 
     fun expire(now: Long): PointerSample {
         if (goodAt >= 0 && now - goodAt > config.persistenceMs) return disengage(true, Reason.INTERRUPTED)
-        if (deliveredAt >= 0 && now - deliveredAt > config.graceMs && sample.state == Tracking.TRACKING) {
+        if (deliveredAt >= 0 && now - deliveredAt > silenceMs && sample.state == Tracking.TRACKING) {
             return hold(now, Reason.DELAY)
         }
         return sample
@@ -103,7 +109,7 @@ class PointerTracker(private val config: CursorConfig, recognition: RecognitionC
     fun update(points: List<Point3>, width: Int, height: Int, at: Long, now: Long,
                patch: CursorPoint? = null, handSide: String? = null): PointerSample {
         if (at < 0 || at <= lastFrame || at > now || now - at > config.maxFrameAgeMs) return hold(now, Reason.DELAY)
-        val gap = lastFrame >= 0 && at - lastFrame > config.graceMs
+        val gap = lastFrame >= 0 && at - lastFrame > silenceMs
         lastFrame = at
         deliveredAt = now
         if (goodAt >= 0 && now - goodAt > config.persistenceMs) disengage(true, Reason.INTERRUPTED)
@@ -122,20 +128,23 @@ class PointerTracker(private val config: CursorConfig, recognition: RecognitionC
                 jointAngle(hand[5], hand[6], hand[7]) < 100f)) {
             // A closed fist clutches the mouse and supplies neutral to the navigation latch.
             disengage()
-            return sample.copy(motion = kind, pose = pose).also { sample = it }
+            return sample.copy(motion = kind, pose = pose.copy(pointing = false, pinchEligible = false)).also { sample = it }
         }
         val moving = kind == MotionPose.SCROLL || kind == MotionPose.NAVIGATION
-        val contact = engaged && pose.pinchEligible && checkNotNull(pose.pinchRatio) < config.pinchRelease + 0.08f
-        if (!moving && !contact && lastTip?.distance(tip)?.let { it > 0.22f } == true &&
+        val ratio = pose.pinchRatio ?: Float.POSITIVE_INFINITY
+        // Preserve the armed aim while the index flexes on the way to contact.
+        val approaching = !pose.pointing && ratio < 0.85f && hand[5].distance(hand[8]) < pose.palmWidth
+        val contact = engaged && pose.pinchEligible && (ratio < config.pinchRelease + 0.08f || approaching)
+        if (!moving && lastTip?.distance(tip)?.let { it > 0.22f } == true &&
             sample.state == Tracking.TRACKING) return hold(now, Reason.JUMP)
         val partial = !complete && detector.reliableIndex(hand) && engaged
         if (!pose.tracked && !partial) return hold(now, Reason.GEOMETRY)
         if (!moving && !partial && !contact && !pose.pointing) return hold(now, Reason.POSE)
         if (handSide != null) side = handSide
         if (pose.tracked) wrist = pose.wrist
-        val recovering = gap || sample.state == Tracking.TEMPORARY_LOSS || sample.state == Tracking.RECOVERING ||
+        val recovering = gap || sample.state == Tracking.LOST || sample.state == Tracking.TEMPORARY_LOSS || sample.state == Tracking.RECOVERING ||
             (sample.source == Source.INDEX && !partial)
-        if (recovering && recoveryAt < 0) {
+        if (recovering && (recoveryAt < 0 || gap || (sample.source == Source.INDEX && !partial))) {
             recoveryAt = at
             relative.clutch()
             filter.reset()
@@ -145,7 +154,7 @@ class PointerTracker(private val config: CursorConfig, recognition: RecognitionC
             relative.clutch()
             filter.reset()
             lastTip = null
-        } else if (!contact || (pose.pointing && pose.pinchRatio!! >= config.pinchRelease)) {
+        } else if (!contact || (pose.pointing && ratio >= config.pinchRelease)) {
             move(tip, at, recovering)
             if (pose.pointing) engaged = true
         } else {
@@ -153,7 +162,7 @@ class PointerTracker(private val config: CursorConfig, recognition: RecognitionC
             filter.reset()
         }
         goodAt = now
-        val settling = recovering && (at - recoveryAt < 80 || (!moving && config.movement == Movement.ABSOLUTE &&
+        val settling = recovering && (at - recoveryAt < 80 || (!moving && !contact && config.movement == Movement.ABSOLUTE &&
             position?.distance(checkNotNull(mapper.map(CursorPoint(1f - tip.x, tip.y), identity, unit)))?.let { it > 0.08f } == true))
         if (!settling) recoveryAt = -1
         sample = PointerSample(

@@ -10,7 +10,7 @@ data class CursorConfig(
     val movement: Movement = Movement.ABSOLUTE,
     val pointing: Pointing = Pointing.RELAXED,
     val acceleration: Float = 1.6f,
-    val minCutoff: Float = 1.2f,
+    val minCutoff: Float = 0.9f,
     val beta: Float = 14f,
     val derivativeCutoff: Float = 1.5f,
     val graceMs: Long = 150,

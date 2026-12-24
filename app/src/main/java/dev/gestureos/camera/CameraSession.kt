@@ -207,7 +207,7 @@ class CameraSession(
             val start = SystemClock.elapsedRealtimeNanos()
             val sensor = image.imageInfo.timestamp
             val captureOrientation = orientation.get()
-            val delay = meter.arrivalAt(sensor)?.let { now - it }
+            val delay = meter.arrivalAt(sensor)?.let { (now - it).coerceAtLeast(0) }
             if (captureOrientation.imageRotation < 0 || image.imageInfo.rotationDegrees != 0 ||
                 image.format != PixelFormat.RGBA_8888 || image.planes[0].pixelStride != 4 ||
                 now <= lastFrameMs || (delay != null && delay > 150) || !pacer.accept(sensor)) {
