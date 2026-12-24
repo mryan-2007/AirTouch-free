@@ -8,10 +8,26 @@ import dev.gestureos.cursor.Reason
 import dev.gestureos.cursor.Source
 import dev.gestureos.cursor.Tracking
 import java.util.Locale
+import dev.gestureos.face.InputMode
 
 /** Main-thread counters only. No coordinates, pixels or predictions are retained. */
 @androidx.annotation.OptIn(TransformExperimental::class)
 object SessionStats {
+    private class Samples {
+        val data = FloatArray(240)
+        var n = 0
+        fun add(ms: Float) { data[n++ % data.size] = ms }
+        fun percentile(p: Int): Float {
+            if (n == 0) return -1f
+            val sample = data.copyOf(minOf(n,data.size)).sortedArray()
+            return sample[(p * sample.size + 99) / 100 - 1]
+        }
+    }
+    private val handTimes = Samples()
+    private val faceTimes = Samples()
+    private var mode = InputMode.HAND
+    private var faceFps = 0f
+    private var faceTime = -1f
     private val latency = LongArray(240)
     private val draws = ArrayDeque<Long>()
     private var count = 0
@@ -37,6 +53,10 @@ object SessionStats {
 
     fun reset(newCamera: Boolean = false) {
         if (newCamera) total = 0
+        handTimes.n = 0
+        faceTimes.n = 0
+        faceTime = -1f
+        faceFps = 0f
         base = total
         started = SystemClock.uptimeMillis()
         count = 0
@@ -58,6 +78,13 @@ object SessionStats {
     }
 
     fun frame(frame: TrackingFrame) {
+        if (mode != frame.plan.mode) {
+            mode = frame.plan.mode
+            reset()
+        }
+        if (mode.usesHand && !frame.comparing) handTimes.add(frame.inferenceMs)
+        frame.face?.let { faceTime = it.costMs; faceTimes.add(faceTime) }
+        faceFps = frame.faceFps
         camera = frame.cameraFps
         inference = frame.processedFps
         prep = frame.preprocessMs
@@ -109,14 +136,17 @@ object SessionStats {
         fun percentile(pct: Int) = if (n == 0) -1L else sorted[(n * pct + 99) / 100 - 1]
         val recent = now - lastFrame < 1500
         val values = String.format(Locale.US,
-            "camera_fps=%.1f inference_fps=%.1f draw_fps=%d\n" +
+            "camera_fps=%.1f hand_fps=%.1f draw_fps=%d\n" +
+                "face_fps=%.1f face_ms=%.1f face_p50=%.1f face_p95=%.1f\n" +
+                "hand_p50=%.1f hand_p95=%.1f\n" +
                 "delivery_ms=%d pack_ms=%.2f inference_ms=%.2f gestures_ms=%.2f\n" +
                 "draw_ms=%d median_ms=%d p95_ms=%d samples=%d\n" +
                 "drops_est=%d losses=%d losses_min=%.1f recovery_ms=%d seconds=%d",
             if (recent) camera else 0f, if (recent) inference else 0f, draws.size,
-            delivery, prep, detect, gesture + dispatch,
+            if (recent) faceFps else 0f, faceTime, faceTimes.percentile(50), faceTimes.percentile(95),
+            handTimes.percentile(50), handTimes.percentile(95), delivery, prep, detect, gesture + dispatch,
             if (count == 0) -1L else latency[(count - 1) % latency.size], percentile(50), percentile(95), n,
             total - base, losses, losses * 60000f / (now - started).coerceAtLeast(1), recovery, (now - started) / 1000)
-        return if (numeric) values else "$delegate${if (trial) " (trial)" else ""} · $source · $state · $reason\n$values"
+        return if (numeric) values else "$mode · $delegate${if (trial) " (trial)" else ""} · $source · $state · $reason\n$values"
     }
 }

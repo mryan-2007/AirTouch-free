@@ -43,6 +43,17 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
         }
     }
 
+    private val edgeTargets = listOf(CursorPoint(0f,0f),CursorPoint(0.5f,0f),CursorPoint(1f,0f),
+        CursorPoint(1f,0.5f),CursorPoint(1f,1f),CursorPoint(0.5f,1f),CursorPoint(0f,1f),CursorPoint(0f,0.5f))
+    var precision = false
+        set(value) { field = value; updateTargets() }
+    var guide: CursorPoint? = null
+        set(value) { field = value; updateTargets() }
+    private fun updateTargets() {
+        targets.forEach { it.visibility = if (precision || guide != null) INVISIBLE else VISIBLE }
+        invalidate()
+    }
+
     fun show(result: CursorResult, frameAtMs: Long? = null) {
         cursor = result
         pendingFrameAt = if (result.position != null) frameAtMs else null
@@ -50,6 +61,12 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
     }
 
     fun select(point: CursorPoint): Boolean {
+        if (precision) {
+            val hit = edgeTargets.indexOfFirst { it.distance(point) <= 0.065f }
+            if (hit < 0) return false
+            onSelection?.invoke(hit + 1,++selections)
+            return true
+        }
         val index = CursorTargets.hitTest(point) ?: return false
         return targets[index].performClick()
     }
@@ -80,6 +97,17 @@ class CursorTestArea(context: Context, attrs: AttributeSet? = null) : FrameLayou
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
+        val dots = guide?.let { listOf(it) } ?: if (precision) edgeTargets else emptyList()
+        for (dot in dots) {
+            val x = inset + dot.x * (width - 2*inset)
+            val y = inset + dot.y * (height - 2*inset)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.CYAN
+            canvas.drawCircle(x,y,7*density,paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2*density
+            canvas.drawCircle(x,y,11*density,paint)
+        }
         val position = draw.next() ?: return
         val x = inset + position.x * (width - 2 * inset).coerceAtLeast(1f)
         val y = inset + position.y * (height - 2 * inset).coerceAtLeast(1f)
