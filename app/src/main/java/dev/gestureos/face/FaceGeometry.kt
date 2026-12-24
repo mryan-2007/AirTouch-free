@@ -11,10 +11,11 @@ enum class InputMode { HAND, HAND_WINK, COMBINED, EYE_PREVIEW;
 }
 
 data class Eye(val ear: Float, val blink: Float, val horizontal: Float = 0f, val vertical: Float = 0f,
-               val outline: List<Point3> = emptyList(), val iris: Point3? = null)
+               val outline: List<Point3> = emptyList(), val iris: Point3? = null, val irisValid: Boolean = true)
 data class Face(val right: Eye, val left: Eye, val yaw: Float = 0f, val pitch: Float = 0f,
                 val roll: Float = 0f, val brow: Float = 0f, val down: Float = 0f,
-                val center: Point3 = Point3(0.5f, 0.5f), val width: Float = 0.3f) {
+                val center: Point3 = Point3(0.5f, 0.5f), val width: Float = 0.3f,
+                val interocular: Float = width * .68f) {
     val safe get() = abs(yaw) < 28 && abs(pitch) < 24 && abs(roll) < 28 && down < 0.65f &&
         listOf(right, left).all { it.ear in 0f..0.65f && it.blink in 0f..1f }
     fun continuous(previous: Face) = abs(yaw - previous.yaw) < 11 && abs(pitch - previous.pitch) < 10 &&
@@ -45,7 +46,15 @@ object FaceGeometry {
             val x = (iris.x - (ring[3].x + ring[0].x) / 2) * w / span
             val y = (iris.y - (ring[3].y + ring[0].y) / 2) * h / span
             if (hypot(x,y) > 0.52f) return null
-            return Eye(ear, scores[name] ?: return null, x*dx + y*dy, y*dx - x*dy, ring, iris)
+            // A closed lid can invalidate an iris while still providing useful wink evidence.
+            val rim = (1..4).map { p[irisId+it] }
+            val valid = rim.all { visible(it) && length(iris,it)/span in .045f.. .35f } &&
+                (0..1).all { i ->
+                    val a = rim[i]
+                    val b = rim[i+2]
+                    length(iris,Point3((a.x+b.x)/2,(a.y+b.y)/2)) < .065f*span
+                }
+            return Eye(ear, scores[name] ?: return null, x*dx + y*dy, y*dx - x*dy, ring, iris, valid)
         }
         val r = eye(right, 468, "eyeBlinkRight") ?: return null
         val l = eye(left, 473, "eyeBlinkLeft") ?: return null
@@ -59,6 +68,7 @@ object FaceGeometry {
         val roll = deg(matrix[1], matrix[0])
         return Face(r,l,yaw,pitch,roll,scores["browInnerUp"] ?: 0f,
             minOf(scores["eyeLookDownLeft"] ?: 0f, scores["eyeLookDownRight"] ?: 0f), p[1],
-            length(p[33], p[263]) / w)
+            length(p[33], p[263]) / w, length(p[33],p[263]) / w -
+                (length(p[33],p[133]) + length(p[362],p[263])) / (2*w))
     }
 }

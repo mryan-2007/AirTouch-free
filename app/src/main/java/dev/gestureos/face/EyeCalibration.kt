@@ -51,8 +51,6 @@ class EyeCalibration {
     private var armed = false
     private var minimum = 1f
     private var peak = 0f
-    private var low = 1f
-    private var high = -1f
     private var maxOpenBlink = 0f
     private var minOpenRatio = 1f
     private fun median(values: List<Float>) = values.sorted()[values.size / 2]
@@ -99,12 +97,9 @@ class EyeCalibration {
         val lo = l.ear >= base(1)*0.74f && l.blink <= base(3)+0.25f
         if (step == EyeStep.LOOK) {
             if (ro && lo) {
-                val x = (r.horizontal + l.horizontal)/2
-                low = minOf(x,low)
-                high = maxOf(x,high)
                 minOpenRatio = minOf(minOpenRatio,r.ear/base(0),l.ear/base(1))
                 maxOpenBlink = maxOf(maxOpenBlink,r.blink,l.blink)
-                if (count < required-1 || high-low > 0.055f) advance()
+                advance()
             }
             return
         }
